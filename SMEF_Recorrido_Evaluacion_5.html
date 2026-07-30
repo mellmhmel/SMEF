@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SMEF — Recorrido de una evaluación de mantenibilidad (genérico)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#151726; --muted:#6B7080; --line:#E7E6F3;
+    --bg:#F7F7FC; --paper:#FFFFFF;
+    --violet:#6D28D9; --indigo:#4338CA; --cyan:#0891B2; --amber:#D97706;
+    --grad: linear-gradient(135deg, #4338CA 0%, #6D28D9 55%, #C026D3 100%);
+    --grad-soft: linear-gradient(135deg, #EEF0FF 0%, #F5EBFF 100%);
+    --ok:#0F9D58; --ok-bg:#E9F8EF; --warn:#B45309; --warn-bg:#FEF3E2;
+    --shadow: 0 10px 30px rgba(67,56,202,.10);
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:'Inter',system-ui,sans-serif; line-height:1.55;}
+  h1,h2,h3{font-family:'Sora',sans-serif; margin:0; color:var(--ink);}
+  p{margin:0;}
+  button{font-family:inherit; cursor:pointer;}
+
+  #app{min-height:100vh; display:flex; flex-direction:column;}
+  header.rail{position:sticky; top:0; z-index:40; background:rgba(247,247,252,.94); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); padding:12px 24px;}
+  .rail-top{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+  .brand{font-family:'Sora',sans-serif; font-weight:800; font-size:1.02rem; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .sysname{font-size:.8rem; color:var(--muted); font-weight:600;}
+  .proc-nodes{display:flex; gap:6px; margin-left:auto;}
+  .proc-node{padding:6px 12px; border-radius:999px; font-size:.76rem; font-weight:700; color:var(--muted); border:1px solid var(--line);}
+  .proc-node.done{background:var(--ok-bg); color:var(--ok); border-color:transparent;}
+  .proc-node.current{background:var(--grad); color:#fff; border-color:transparent;}
+  .subbar{margin-top:10px;}
+  .subbar .track{height:5px; background:var(--line); border-radius:4px; overflow:hidden;}
+  .subbar .fill{height:100%; background:var(--grad); transition:width .2s;}
+  .subbar .label{font-size:.75rem; color:var(--muted); margin-top:6px; font-family:'JetBrains Mono',monospace;}
+
+  main{flex:1; display:flex; justify-content:center; padding:0 20px 90px;}
+  .stage{width:100%; max-width:940px; padding-top:32px;}
+
+  .eyebrow{font-family:'JetBrains Mono',monospace; font-size:.74rem; letter-spacing:.1em; text-transform:uppercase; color:var(--violet); display:block; margin-bottom:10px;}
+  .h1{font-size:1.9rem; font-weight:800;}
+  .lede{color:var(--muted); font-size:1rem; margin-top:12px; max-width:680px;}
+
+  .btn{border:none; border-radius:12px; padding:13px 26px; font-weight:700; font-size:.95rem;}
+  .btn-primary{background:var(--grad); color:#fff; box-shadow:var(--shadow);}
+  .btn-primary:disabled{opacity:.4; cursor:not-allowed;}
+  .btn-secondary{background:#fff; border:1px solid var(--line); color:var(--ink);}
+  .btn-ghost{background:none; color:var(--violet); font-weight:700; padding:10px 6px;}
+  .btn-sm{padding:7px 14px; font-size:.82rem; border-radius:8px;}
+  .nav-row{display:flex; justify-content:space-between; align-items:center; margin-top:36px;}
+
+  .hero{padding:50px 0 10px;}
+  .hero .h1{font-size:2.4rem; line-height:1.1;}
+  .badge{display:inline-flex; gap:8px; background:var(--grad-soft); color:var(--violet); font-size:.78rem; font-weight:700; padding:6px 14px; border-radius:999px; margin-bottom:20px;}
+
+  .grid3{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin-top:26px;}
+  .grid2{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin-top:22px;}
+  .card{background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:22px; box-shadow:var(--shadow);}
+  .role-card{cursor:pointer;}
+  .role-card.sel{outline:2px solid var(--violet);}
+  .role-ic{width:40px; height:40px; border-radius:11px; background:var(--grad); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800;}
+
+  label.field{display:block; margin-top:16px; font-size:.86rem; font-weight:600;}
+  .hint{font-weight:400; color:var(--muted); font-size:.78rem;}
+  input[type=text], textarea, select, input[type=number]{
+    width:100%; margin-top:6px; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font-size:.92rem; font-family:inherit;
+  }
+  textarea{min-height:70px; resize:vertical;}
+
+  .entity-row{display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line);}
+  .entity-row:last-child{border-bottom:none;}
+  .entity-row .nm{flex:2; font-weight:600; font-size:.9rem;}
+  .entity-row .tp{flex:1; font-size:.8rem; color:var(--muted);}
+  .empty-state{text-align:center; padding:30px 20px; color:var(--muted); font-size:.9rem;}
+  .add-row{display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;}
+  .add-row input{margin-top:0; flex:2; min-width:160px;}
+  .add-row select{margin-top:0; flex:1; min-width:140px;}
+
+  .check-row{display:flex; align-items:flex-start; gap:10px; margin-top:12px; cursor:pointer;}
+  .check-row input{margin-top:3px; width:16px; height:16px; accent-color:var(--violet);}
+
+  .subcar-block{border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:14px;}
+  .subcar-block h4{font-size:.98rem; display:flex; align-items:center; gap:10px;}
+  .measure-row{display:flex; align-items:center; gap:10px; padding:8px 0; font-size:.86rem;}
+  .measure-row input{width:16px; height:16px; accent-color:var(--violet);}
+  .src-tag{font-size:.68rem; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--grad-soft); color:var(--indigo);}
+
+  .switch-row{display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line);}
+  .switch-row:last-child{border-bottom:none;}
+  .switch{position:relative; width:42px; height:24px; flex-shrink:0;}
+  .switch input{opacity:0; width:100%; height:100%; position:absolute; margin:0; cursor:pointer; z-index:1;}
+  .switch .track{position:absolute; inset:0; background:#D7DBE0; border-radius:999px; transition:background .15s;}
+  .switch .knob{position:absolute; top:3px; left:3px; width:18px; height:18px; background:#fff; border-radius:50%; transition:transform .15s; box-shadow:0 1px 2px rgba(0,0,0,.25);}
+  .switch input:checked ~ .track{background:var(--violet);}
+  .switch input:checked ~ .knob{transform:translateX(18px);}
+
+  .score-box{display:flex; align-items:center; justify-content:space-between; margin-top:16px; padding:14px 16px; background:var(--grad-soft); border-radius:10px;}
+  .score-box .n{font-size:1.5rem; font-weight:800; color:var(--violet);}
+
+  .weight-row{margin-top:20px;}
+  .weight-row label{display:flex; justify-content:space-between; font-size:.9rem; font-weight:600;}
+  .weight-row .val{font-family:'JetBrains Mono',monospace; color:var(--violet);}
+  input[type=range]{width:100%; margin-top:10px; accent-color:var(--violet); height:6px;}
+  .stack-bar{display:flex; height:14px; border-radius:999px; overflow:hidden; margin-top:24px; background:var(--line);}
+
+  .out-card{display:flex; gap:12px; align-items:flex-start; cursor:pointer;}
+  .out-card input{margin-top:3px; width:16px; height:16px; accent-color:var(--violet);}
+  .out-card.sel{outline:2px solid var(--violet); background:var(--grad-soft);}
+
+  .pill{background:var(--grad-soft); color:var(--violet); font-size:.74rem; font-weight:700; padding:4px 10px; border-radius:999px;}
+  .pill-row{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+  .tag-done{background:var(--ok-bg); color:var(--ok); font-size:.72rem; font-weight:700; padding:3px 9px; border-radius:999px;}
+  .tag-pending{background:#F3F4F6; color:#9CA3AF; font-size:.72rem; font-weight:700; padding:3px 9px; border-radius:999px;}
+
+  .verdict{display:flex; flex-direction:column; align-items:center; justify-content:center; width:140px; height:140px; border-radius:50%; background:var(--grad); color:#fff; flex-shrink:0; box-shadow:var(--shadow);}
+  .verdict .n{font-family:'Sora',sans-serif; font-size:2rem; font-weight:800;}
+  .verdict .l{font-size:.7rem; text-transform:uppercase; letter-spacing:.05em;}
+  .strength-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:22px;}
+  .str-card.ok{border-top:3px solid var(--ok);}
+  .str-card.warn{border-top:3px solid var(--warn);}
+  .str-card ul{margin:10px 0 0; padding-left:1.1em; font-size:.86rem;}
+
+  .note-box{margin-top:18px; padding:14px 16px; background:var(--grad-soft); border-left:3px solid var(--violet); border-radius:0 10px 10px 0; font-size:.85rem;}
+  .maturity-box{margin-top:18px; padding:12px 16px; background:var(--warn-bg); border-left:3px solid var(--warn); border-radius:0 10px 10px 0; font-size:.82rem; color:#7A4306;}
+  .closing-box{background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:26px; margin-top:18px; box-shadow:var(--shadow);}
+
+  .io-box{border-radius:14px; padding:16px 18px; margin-top:16px;}
+  .io-box.entrada{background:#EEF2FF; border-left:4px solid var(--indigo);}
+  .io-box.salida{background:#EAFAF0; border-left:4px solid var(--ok);}
+  .io-box.actividad{background:var(--paper); border:1px solid var(--line); box-shadow:var(--shadow);}
+  .io-label{font-size:.68rem; font-weight:800; text-transform:uppercase; letter-spacing:.08em; display:flex; align-items:center; gap:6px;}
+  .io-label.entrada{color:var(--indigo);}
+  .io-label.salida{color:var(--ok);}
+  .io-label.actividad{color:var(--violet);}
+  .io-item{font-size:.87rem; margin-top:8px; display:flex; gap:8px; align-items:baseline;}
+  .io-item b{min-width:auto;}
+  .io-empty{font-size:.85rem; color:var(--muted); margin-top:8px; font-style:italic;}
+  .io-arrow{display:flex; justify-content:center; color:var(--muted); font-size:1rem; margin:4px 0;}
+  .file-attach{display:flex; align-items:center; gap:10px; margin-top:8px; flex-wrap:wrap;}
+  .file-name{font-size:.8rem; color:var(--ok); background:var(--ok-bg); padding:5px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:8px;}
+  .file-remove{background:none; border:none; color:var(--ok); cursor:pointer; font-weight:700; padding:0; font-size:.8rem;}
+
+  @media (max-width:640px){
+    .hero .h1{font-size:1.9rem;}
+    .strength-grid{grid-template-columns:1fr;}
+    .nav-row{flex-direction:column; gap:10px; align-items:stretch;}
+    .nav-row .btn{width:100%;}
+    .proc-nodes{width:100%; order:3; justify-content:space-between; margin-left:0; margin-top:8px;}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ==========================================================================
+   SMEF — Recorrido genérico de una evaluación de mantenibilidad.
+   El sistema evaluado lo define quien usa el prototipo (no hay caso fijo).
+   Modelo de mantenibilidad conforme a ISO/IEC 25010 (subcaracterísticas) e
+   ISO/IEC 25023 (medidas), con las fuentes de medición ya validadas por SMEF.
+   Archivo único, sin backend, estado en memoria.
+   ========================================================================== */
+
+const SCREENS = [
+  'portada','rol','sistema',
+  'p1_1_1a','p1_1_1b','p1_1_1c','p1_1_1d',
+  'p1_1_2','p1_1_3','p1_1_4',
+  'p2_2_1','p2_2_2','p2_2_3','p2_2_4',
+  'p3_3_1','p3_3_2','p3_3_3','p3_3_4',
+  'p4_4_1','p4_4_2','p4_4_3','p4_4_4','p4_4_5',
+  'p5_5_1','p5_5_2','p5_5_3','p5_5_4','p5_5_5',
+  'resultados','cierre',
+];
+const PROC_OF = {
+  p1_1_1a:1,p1_1_1b:1,p1_1_1c:1,p1_1_1d:1,p1_1_2:1,p1_1_3:1,p1_1_4:1,
+  p2_2_1:2,p2_2_2:2,p2_2_3:2,p2_2_4:2,
+  p3_3_1:3,p3_3_2:3,p3_3_3:3,p3_3_4:3,
+  p4_4_1:4,p4_4_2:4,p4_4_3:4,p4_4_4:4,p4_4_5:4,
+  p5_5_1:5,p5_5_2:5,p5_5_3:5,p5_5_4:5,p5_5_5:5,
+};
+const ACT_LABEL = {
+  p1_1_1a:'1.1 Establecer el propósito — Verificación previa',
+  p1_1_1b:'1.1 Establecer el propósito — Etapa del producto',
+  p1_1_1c:'1.1 Establecer el propósito — Objetivo de mantenibilidad',
+  p1_1_1d:'1.1 Establecer el propósito — Validación y cierre',
+  p1_1_2:'1.2 Identificar las entidades objetivo',
+  p1_1_3:'1.3 Definir los criterios de mantenibilidad', p1_1_4:'1.4 Definir los requisitos de rigor',
+  p2_2_1:'2.1 Identificar los componentes', p2_2_2:'2.2 Seleccionar los módulos de valoración',
+  p2_2_3:'2.3 Determinar los métodos de análisis', p2_2_4:'2.4 Definir las salidas',
+  p3_3_1:'3.1 Identificar las actividades de evaluación', p3_3_2:'3.2 Determinar personal y cronograma',
+  p3_3_3:'3.3 Registrar el plan de evaluación', p3_3_4:'3.4 Obtener consenso sobre el plan',
+  p4_4_1:'4.1 Aplicar los módulos de valoración', p4_4_2:'4.2 Realizar las mediciones',
+  p4_4_3:'4.3 Aplicar criterios de decisión', p4_4_4:'4.4 Analizar y consolidar resultados',
+  p4_4_5:'4.5 Registrar las evidencias',
+  p5_5_1:'5.1 Revisar los resultados', p5_5_2:'5.2 Crear el informe de evaluación',
+  p5_5_3:'5.3 Revisar el proceso de evaluación', p5_5_4:'5.4 Proporcionar retroalimentación',
+  p5_5_5:'5.5 Gestionar la disposición de los datos',
+};
+const PROC_NAME = {1:'Definir',2:'Diseñar',3:'Planificar',4:'Ejecutar',5:'Concluir'};
+const ROLE_LABEL = { dev:'Desarrollador', adq:'Adquiriente', ei:'Evaluador independiente' };
+
+/* -------- Modelo real de mantenibilidad: ISO/IEC 25010 + ISO/IEC 25023 -------- */
+const SUBCAR_INFO = {
+  modularidad: { label:'Modularidad', measures: [
+    { id:'ciclomatica', label:'Complejidad ciclomática', fuente:'SonarQube' },
+    { id:'acoplamiento', label:'Acoplamiento de clases', fuente:'SonarQube' },
+  ]},
+  reusabilidad: { label:'Reusabilidad', measures: [
+    { id:'tam_metodo', label:'Adecuación a tamaño ideal de método', fuente:'Plugin propio' },
+    { id:'tam_clase', label:'Adecuación a tamaño ideal de clase', fuente:'Plugin propio' },
+    { id:'code_smell', label:'Code smell', fuente:'SonarQube' },
+  ]},
+  analizabilidad: { label:'Analizabilidad', measures: [
+    { id:'cognitiva', label:'Complejidad cognitiva', fuente:'SonarQube' },
+    { id:'log_completeness', label:'Completitud del registro de logs', fuente:'Azure DevOps' },
+    { id:'diag_efectividad', label:'Efectividad de la función de diagnóstico', fuente:'Azure DevOps' },
+    { id:'diag_suficiencia', label:'Suficiencia de la función de diagnóstico', fuente:'Azure DevOps' },
+    { id:'deuda_tecnica', label:'Deuda técnica (pendiente de confirmar punto exacto de enganche)', fuente:'SonarQube' },
+    { id:'duplicacion', label:'Densidad de duplicación (pendiente de confirmar punto exacto de enganche)', fuente:'SonarQube' },
+  ]},
+  modificabilidad: { label:'Modificabilidad', measures: [
+    { id:'mod_correccion', label:'Corrección de las modificaciones', fuente:'Azure DevOps' },
+    { id:'mod_eficiencia', label:'Eficiencia de las modificaciones', fuente:'Azure DevOps' },
+    { id:'mod_capacidad', label:'Capacidad de modificación', fuente:'Azure DevOps' },
+  ]},
+  testabilidad: { label:'Capacidad de prueba', measures: [
+    { id:'test_unitario', label:'Completitud de pruebas unitarias', fuente:'Azure DevOps' },
+    { id:'test_integracion', label:'Completitud de pruebas de integración', fuente:'Azure DevOps' },
+    { id:'test_suite_cov', label:'Cobertura de la suite de pruebas', fuente:'LLM' },
+    { id:'test_gui_cov', label:'Cobertura de pruebas automatizadas de interfaz', fuente:'LLM' },
+    { id:'test_autonoma', label:'Capacidad de prueba autónoma (mocks)', fuente:'Azure DevOps' },
+  ]},
+};
+const SUBCAR_KEYS = Object.keys(SUBCAR_INFO);
+const TIPO_ARTEFACTO = ['Código fuente','Documentación','Historial de trabajo','Prueba','Otro'];
+
+/* -------- Catálogo real de objetivos de mantenibilidad (SMEF-DOC-P1, Actividad 1.1) -------- */
+const OBJETIVOS = {
+  dev: {
+    intermedio: [
+      'Asegurar o mejorar la mantenibilidad del diseño',
+      'Predecir la mantenibilidad del entregable',
+      'Determinar la causa de fallas de mantenibilidad detectadas en pruebas',
+      'Decidir la aceptación de productos intermedios de subcontratistas',
+      'Decidir el paso a la siguiente etapa del ciclo de vida',
+      'Recopilar información para el control del proceso de desarrollo',
+      'Evaluar la viabilidad del proyecto',
+      'Mejorar la productividad del proceso',
+      'Capacitar al personal',
+    ],
+    entregable: [
+      'Garantizar la mantenibilidad del producto entregado',
+      'Decidir la liberación del producto',
+      'Evaluar los efectos de su mantenibilidad en uso',
+      'Seleccionar entre alternativas',
+      'Comparar con productos de la competencia',
+    ],
+  },
+  adq: {
+    intermedio: [
+      'Mejorar la mantenibilidad de la especificación',
+      'Mejorar la productividad del proceso de adquisición',
+      'Capacitar al personal',
+    ],
+    entregable: [
+      'Aceptar un producto con alta mantenibilidad',
+      'Decidir la aceptación de un desarrollo a medida',
+      'Evaluar los efectos de su mantenibilidad en uso',
+      'Seleccionar un producto estándar o entre alternativas',
+      'Comparar con productos de la competencia',
+      'Evaluar las necesidades de modificación de un producto existente (riesgo de mantenimiento)',
+    ],
+  },
+};
+const ETAPA_CRITERIOS = [
+  'Existe una versión o etiqueta formalmente definida',
+  'Superó pruebas de integración de sistema',
+  'Está programado o ya ocurrió el paso a producción',
+  'Se estabilizó: ya no recibe cambios estructurales frecuentes',
+];
+const OBJETIVO_RIGOR = {
+  'Asegurar o mejorar la mantenibilidad del diseño': { nivel:'Medio', motivo:'orienta el trabajo de diseño en curso; no depende de él una decisión puntual todavía.' },
+  'Predecir la mantenibilidad del entregable': { nivel:'Medio', motivo:'es una proyección, no un veredicto; alimenta planificación, no una decisión inmediata.' },
+  'Determinar la causa de fallas de mantenibilidad detectadas en pruebas': { nivel:'Medio', motivo:'es un diagnóstico interno del equipo, no una decisión frente a terceros.' },
+  'Decidir la aceptación de productos intermedios de subcontratistas': { nivel:'Alto', motivo:'es una decisión de aceptar o rechazar el trabajo de un tercero; exige poder justificarla.' },
+  'Decidir el paso a la siguiente etapa del ciclo de vida': { nivel:'Alto', motivo:'condiciona si el proyecto avanza; tiene consecuencias directas de cronograma y costo.' },
+  'Recopilar información para el control del proceso de desarrollo': { nivel:'Bajo', motivo:'es información de seguimiento interno, no alimenta un juicio puntual.' },
+  'Evaluar la viabilidad del proyecto': { nivel:'Medio', motivo:'orienta una discusión de gestión, sin ser todavía la decisión final.' },
+  'Mejorar la productividad del proceso': { nivel:'Bajo', motivo:'es una mejora continua interna, sin una decisión puntual asociada.' },
+  'Capacitar al personal': { nivel:'Bajo', motivo:'es un uso formativo, no alimenta una decisión sobre el producto.' },
+  'Garantizar la mantenibilidad del producto entregado': { nivel:'Alto', motivo:'es una garantía formal frente al producto entregado; debe ser defendible.' },
+  'Decidir la liberación del producto': { nivel:'Alto', motivo:'una decisión de liberación tiene consecuencias directas; ISO/IEC 25040 exige cuidado especial en estos juicios.' },
+  'Evaluar los efectos de su mantenibilidad en uso': { nivel:'Medio', motivo:'es una evaluación posterior al hecho, no condiciona una decisión inmediata.' },
+  'Seleccionar entre alternativas': { nivel:'Alto', motivo:'una selección entre candidatos debe poder justificarse ante quien la solicitó.' },
+  'Comparar con productos de la competencia': { nivel:'Medio', motivo:'es información de contexto competitivo, no una decisión contractual.' },
+  'Mejorar la mantenibilidad de la especificación': { nivel:'Bajo', motivo:'es una mejora interna del documento, previa a cualquier decisión de adquisición.' },
+  'Mejorar la productividad del proceso de adquisición': { nivel:'Bajo', motivo:'es una mejora continua interna del proceso.' },
+  'Aceptar un producto con alta mantenibilidad': { nivel:'Alto', motivo:'es una decisión de aceptación formal; debe ser defendible frente al proveedor.' },
+  'Decidir la aceptación de un desarrollo a medida': { nivel:'Alto', motivo:'es una decisión contractual de aceptación; exige cuidado especial en el juicio.' },
+  'Seleccionar un producto estándar o entre alternativas': { nivel:'Alto', motivo:'una selección entre candidatos debe poder justificarse.' },
+  'Evaluar las necesidades de modificación de un producto existente (riesgo de mantenimiento)': { nivel:'Medio', motivo:'es una evaluación de riesgo orientativa, todavía no una decisión contractual puntual.' },
+};
+function derivarRigorDeObjetivos(){
+  const sel = state.objetivo1_1.seleccionados;
+  if(!sel.length) return { nivel:null, motivo:'', detalle:[] };
+  const orden = { Bajo:1, Medio:2, Alto:3 };
+  let top = { nivel:'Bajo', motivo:'' };
+  const detalle = sel.map(name=>{
+    const r = OBJETIVO_RIGOR[name] || { nivel:'Medio', motivo:'objetivo sin mapeo específico; se aplica un nivel intermedio por defecto.' };
+    if(orden[r.nivel] > orden[top.nivel]) top = r;
+    return { name, ...r };
+  });
+  return { nivel: top.nivel, motivo: top.motivo, detalle };
+}
+function nivelPorCriticidad(){
+  const c = state.sistema.criticidad;
+  if(c==='alta') return 'Alto';
+  if(c==='media') return 'Medio';
+  if(c==='baja') return 'Bajo';
+  return null;
+}
+function derivarRigorFinal(){
+  const orden = { Bajo:1, Medio:2, Alto:3 };
+  const d = derivarRigorDeObjetivos();
+  const c = nivelPorCriticidad();
+  let nivel = d.nivel;
+  let fuente = nivel ? 'objetivo' : null;
+  if(c && (!nivel || orden[c] > orden[nivel])){ nivel = c; fuente = 'criticidad'; }
+  return { nivel, fuente, detalle: d.detalle, criticidad: state.sistema.criticidad, nivelCriticidad: c };
+}
+const RIGOR_POR_FUENTE = { 'SonarQube':'Alto', 'Azure DevOps':'Alto', 'Plugin propio':'Alto', 'LLM':'Medio', 'Manual':'Bajo' };
+const NIVEL_ORDEN = { 'Bajo':1, 'Medio':2, 'Alto':3 };
+function cumpleRigor(fuente, requerido){
+  if(!requerido) return true;
+  return NIVEL_ORDEN[RIGOR_POR_FUENTE[fuente]||'Bajo'] >= NIVEL_ORDEN[requerido];
+}
+
+function freshState(){
+  const subcaracteristicas = {}; SUBCAR_KEYS.forEach(k=>subcaracteristicas[k]=true);
+  const modulos = {}; SUBCAR_KEYS.forEach(k=>modulos[k]=[SUBCAR_INFO[k].measures[0].id]); // default: first measure preselected
+  const pesos = {}; SUBCAR_KEYS.forEach(k=>pesos[k]=Math.round(100/SUBCAR_KEYS.length));
+  return {
+    screenIndex: 0,
+    role: null,
+    sistema: { nombre:'', descripcion:'', presupuesto:'', plazo:'', criticidad:'' },
+    gate: { solicitante:'', ubicacionSistema:'', contratoRef:'' },
+    contractReview: { perspectiva:null, identidad:'', alcance:'', confidencialidad:'', mecanismoEntrega:'', responsableRigor:'', observaciones:'' },
+    archivos: {},
+    etapaCriterios: [false,false,false,false],
+    objetivo1_1: { seleccionados:[], ngt:null, contextoAdquisicion:{esFormal:false, proceso:'', alcance:'', evaluacionPrevia:''} },
+    cierre1_1: { aprobado:false, aprobadoPor:'' },
+    entidades: [],
+    entidadSeq: 1,
+    subcaracteristicas,
+    rigorRequerido: { modo:null, manualNivel:null, manualMotivo:'' },
+    revisionAdicional: {},
+    modulos,
+    pesos,
+    pesoJustificacion: '',
+    salidas: { total:true, sub:true, comparacion:false, prediccion:false, mejoras:true },
+    actividadesPlan: { aplicar:true, medir:true, analizar:true, informe:true },
+    personal: { responsable:'', fecha:'' },
+    planAprobado: false, planAprobadoPor:'',
+    modulosEjecutados: false,
+    subComponentes: [],
+    subComponenteSeq: 1,
+    subcompFormAbierto: null,
+    moduloDatos: {},
+    aprovechamientoTerceros: { aplica:false, rigor:false, informe:false, deficiencias:false, perfil:false },
+    especificacion: { componentesSuficientes:false, medicionesSuficientes:false, aprobada:false, aprobadaPor:'' },
+    diferenciasVersion: { hay:null, detalle:'' },
+    medicionesInput: {},
+    nivelesManual: {},
+    evidencias: { registro:false, capturas:false, bitacora:false },
+    resultadosRevisados: false,
+    informeGenerado: false,
+    feedbackProceso: '',
+    retroalimentacionEnviada: false,
+    disposicion: 'archivar',
+  };
+}
+let state = freshState();
+
+/* ---------------- Lógica pura ---------------- */
+function etapaScore(criterios){ let s=0; criterios.forEach(c=>{ if(c) s+=1; }); return s; }
+function etapaResultado(score){ return score>=3 ? 'Entregable' : 'Intermedio'; }
+function perspectivaEfectiva(){ return state.role==='ei' ? state.contractReview.perspectiva : state.role; }
+function objetivoLista(){
+  const persp = perspectivaEfectiva();
+  if(!persp || !OBJETIVOS[persp]) return [];
+  const etapaKey = etapaResultado(etapaScore(state.etapaCriterios))==='Entregable' ? 'entregable' : 'intermedio';
+  return OBJETIVOS[persp][etapaKey];
+}
+function nivelCalificacion(v){ return v>=70?'Alto': v>=40?'Medio':'Bajo'; }
+function nivelRigorEfectivo(){
+  const d = derivarRigorFinal();
+  if(state.rigorRequerido.modo==='manual' && state.rigorRequerido.manualNivel) return state.rigorRequerido.manualNivel;
+  return d.nivel;
+}
+function activeSubcars(){ return SUBCAR_KEYS.filter(k=>state.subcaracteristicas[k]); }
+function activeMeasures(subcarKey){ return state.modulos[subcarKey]||[]; }
+function allSelectedMeasureIds(){
+  const out = [];
+  activeSubcars().forEach(k=> activeMeasures(k).forEach(mid=> out.push({subcar:k, id:mid})));
+  return out;
+}
+function normalizeWeights(pesos, keys){
+  const sum = keys.reduce((s,k)=>s+(pesos[k]||0), 0);
+  const out = {};
+  keys.forEach(k=> out[k] = sum>0 ? (pesos[k]||0)/sum*100 : 0);
+  return out;
+}
+function subcarAverage(subcarKey){
+  const ids = activeMeasures(subcarKey);
+  if(!ids.length) return 0;
+  const vals = ids.map(id => {
+    const manual = state.nivelesManual[id];
+    if(manual) return manual==='Alto'?85: manual==='Medio'?60:30;
+    return state.medicionesInput[id] != null ? state.medicionesInput[id] : 0;
+  });
+  return vals.reduce((a,b)=>a+b,0)/vals.length;
+}
+function weightedTotal(){
+  const keys = activeSubcars();
+  if(!keys.length) return 0;
+  const n = normalizeWeights(state.pesos, keys);
+  let total = 0;
+  keys.forEach(k=>{ total += (n[k]/100) * subcarAverage(k); });
+  return total;
+}
+function verdictFor(score){
+  if(score>=70) return {label:'Apto para liberar'};
+  if(score>=50) return {label:'Revisar antes de liberar'};
+  return {label:'No apto todavía'};
+}
+function radarPoints(values, cx, cy, r){
+  const n = values.length;
+  return values.map((v,i)=>{
+    const angle = -Math.PI/2 + i*(2*Math.PI/n);
+    const frac = Math.max(0,Math.min(100,v))/100;
+    return [cx+r*frac*Math.cos(angle), cy+r*frac*Math.sin(angle)];
+  });
+}
+function axisPoints(n, cx, cy, r){
+  const pts=[]; for(let i=0;i<n;i++){ const a=-Math.PI/2+i*(2*Math.PI/n); pts.push([cx+r*Math.cos(a), cy+r*Math.sin(a)]); } return pts;
+}
+
+/* ---------------- Render ---------------- */
+function render(){
+  const app = document.getElementById('app');
+  const screen = SCREENS[state.screenIndex];
+  app.innerHTML = (screen==='portada') ? renderPortada() : renderShell(screen);
+  bind();
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function sysName(){ return state.sistema.nombre.trim() || 'tu sistema'; }
+function ioBox(kind, label, items){
+  const icons = { entrada:'→', salida:'✓', actividad:'⚙' };
+  const body = items.length
+    ? items.map(it=>`<div class="io-item">${it}</div>`).join('')
+    : '<div class="io-empty">Todavía no hay datos disponibles.</div>';
+  return `<div class="io-box ${kind}"><div class="io-label ${kind}">${icons[kind]} ${label}</div>${body}</div>`;
+}
+function fileAttach(key){
+  const f = state.archivos[key];
+  return `
+    <div class="file-attach">
+      <input type="file" id="file-${key}" data-action="file-select" data-key="${key}" style="display:none">
+      <button type="button" class="btn btn-secondary btn-sm" data-action="file-trigger" data-key="${key}">📎 ${f?'Cambiar archivo':'Adjuntar archivo'}</button>
+      ${f? `<span class="file-name">${esc(f.name)} (${Math.round(f.size/1024)} KB) <button type="button" class="file-remove" data-action="file-remove" data-key="${key}">✕</button></span>` : ''}
+    </div>`;
+}
+
+function renderPortada(){
+  return `
+  <div class="stage" style="max-width:760px; margin:0 auto;">
+    <div class="hero">
+      <span class="badge">Prototipo interactivo · SMEF</span>
+      <h1 class="h1">Evaluá la mantenibilidad del sistema que vos elijas</h1>
+      <p class="lede">Este recorrido no viene con un caso precargado: vos definís qué producto se evalúa. El modelo de mantenibilidad usado es el de SMEF, conforme a ISO/IEC 25010 (subcaracterísticas) e ISO/IEC 25023 (medidas).</p>
+      <div class="nav-row" style="justify-content:flex-start; margin-top:34px;">
+        <button class="btn btn-primary" data-action="next">Comenzar recorrido →</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderShell(screen){
+  const fns = {
+    rol: renderRol, sistema: renderSistema,
+    p1_1_1a: renderP1_1a, p1_1_1b: renderP1_1b, p1_1_1c: renderP1_1c, p1_1_1d: renderP1_1d,
+    p1_1_2: renderP1_2, p1_1_3: renderP1_3, p1_1_4: renderP1_4,
+    p2_2_1: renderP2_1, p2_2_2: renderP2_2, p2_2_3: renderP2_3, p2_2_4: renderP2_4,
+    p3_3_1: renderP3_1, p3_3_2: renderP3_2, p3_3_3: renderP3_3, p3_3_4: renderP3_4,
+    p4_4_1: renderP4_1, p4_4_2: renderP4_2, p4_4_3: renderP4_3, p4_4_4: renderP4_4, p4_4_5: renderP4_5,
+    p5_5_1: renderP5_1, p5_5_2: renderP5_2, p5_5_3: renderP5_3, p5_5_4: renderP5_4, p5_5_5: renderP5_5,
+    resultados: renderResultados, cierre: renderCierre,
+  };
+  return `
+    <header class="rail">
+      <div class="rail-top">
+        <span class="brand">SMEF</span>
+        ${state.sistema.nombre ? `<span class="sysname">— ${esc(state.sistema.nombre)}</span>` : ''}
+        <div class="proc-nodes">${renderProcNodes(screen)}</div>
+      </div>
+      ${renderSubbar(screen)}
+    </header>
+    <main><div class="stage">${fns[screen]()}</div></main>
+  `;
+}
+function renderProcNodes(screen){
+  const curProc = PROC_OF[screen];
+  const labels = ['1 Definir','2 Diseñar','3 Planificar','4 Ejecutar','5 Concluir'];
+  let html = labels.map((l,i)=>{ const p=i+1; const cls = !curProc?'': p<curProc?'done': p===curProc?'current':''; return `<span class="proc-node ${cls}">${p<curProc?'✓ ':''}${l}</span>`; }).join('');
+  html += `<span class="proc-node ${screen==='resultados'||screen==='cierre'?'current':''}">Resultados</span>`;
+  return html;
+}
+function renderSubbar(screen){
+  if(!PROC_OF[screen]) return '';
+  const proc = PROC_OF[screen];
+  const acts = Object.keys(ACT_LABEL).filter(k=>PROC_OF[k]===proc);
+  const idx = acts.indexOf(screen);
+  const pct = Math.round(((idx+1)/acts.length)*100);
+  return `<div class="subbar"><div class="track"><div class="fill" style="width:${pct}%"></div></div><div class="label">Proceso ${proc} — ${PROC_NAME[proc]} la evaluación · ${ACT_LABEL[screen]}</div></div>`;
+}
+function navRow(nextLabel, nextEnabled, nextAction){
+  const isDisabled = nextEnabled!==undefined && !nextEnabled;
+  return `<div class="nav-row"><button class="btn btn-ghost" data-action="back">← Atrás</button><button class="btn btn-primary" data-action="${nextAction||'next'}" ${isDisabled?'disabled':''}>${nextLabel||'Continuar →'}</button></div>`;
+}
+
+/* ---------- Rol ---------- */
+function renderRol(){
+  const roles = [
+    { k:'dev', ic:'D', title:'Desarrollador', desc:'Evaluás la mantenibilidad de un producto propio en desarrollo.' },
+    { k:'adq', ic:'A', title:'Adquiriente', desc:'Evaluás la mantenibilidad de un producto propio o de terceros.' },
+    { k:'ei', ic:'E', title:'Evaluador independiente', desc:'Ejecutás la evaluación por encargo, dentro de un alcance contractual.' },
+  ];
+  return `
+    <span class="eyebrow">Antes de empezar</span>
+    <h1 class="h1">¿Con qué rol vas a recorrer esta evaluación?</h1>
+    <div class="grid3">
+      ${roles.map(r=>`<div class="card role-card ${state.role===r.k?'sel':''}" data-action="pick-role" data-role="${r.k}"><div class="role-ic">${r.ic}</div><h3 style="margin-top:12px;">${r.title}</h3><p style="color:var(--muted); font-size:.85rem; margin-top:6px;">${r.desc}</p></div>`).join('')}
+    </div>
+  `;
+}
+
+/* ---------- Sistema (NUEVO: lo define el usuario) ---------- */
+function renderSistema(){
+  const ok = state.sistema.nombre.trim().length>0 && state.sistema.criticidad.trim().length>0;
+  return `
+    <span class="eyebrow">Antes de empezar</span>
+    <h1 class="h1">¿Qué sistema vas a evaluar?</h1>
+    <p class="lede">SMEF no viene con un caso fijo: definí acá el producto real (o hipotético) que querés evaluar. El resto del recorrido va a usar estos datos.</p>
+    <div class="card">
+      <label class="field">Nombre del producto o sistema</label>
+      <input type="text" data-bind="sistema.nombre" value="${esc(state.sistema.nombre)}" placeholder="Ej: Sistema de reservas hoteleras, App de logística, ERP interno...">
+      <label class="field">Descripción breve / necesidad que motiva la evaluación</label>
+      <textarea data-bind="sistema.descripcion" placeholder="Ej: decidir si conviene seguir manteniendo este sistema o reemplazarlo">${esc(state.sistema.descripcion)}</textarea>
+      <p class="io-empty">Esta necesidad se va a mostrar como contexto en la Actividad 1.1c, al elegir el objetivo.</p>
+
+      <label class="field">Presupuesto disponible <span class="hint">(opcional)</span></label>
+      <input type="text" data-bind="sistema.presupuesto" value="${esc(state.sistema.presupuesto)}" placeholder="Ej: definido por el sprint actual">
+      <label class="field">Plazo <span class="hint">(opcional)</span></label>
+      <input type="text" data-bind="sistema.plazo" value="${esc(state.sistema.plazo)}" placeholder="Ej: 2 semanas">
+      <p class="io-empty">Estos dos quedan registrados como referencia; hoy no condicionan ningún cálculo del recorrido.</p>
+
+      <label class="field">Criticidad de uso del sistema</label>
+      <select data-bind="sistema.criticidad">
+        <option value="">Seleccionar…</option>
+        <option value="baja" ${state.sistema.criticidad==='baja'?'selected':''}>Baja</option>
+        <option value="media" ${state.sistema.criticidad==='media'?'selected':''}>Media</option>
+        <option value="alta" ${state.sistema.criticidad==='alta'?'selected':''}>Alta</option>
+      </select>
+      <p class="io-empty">Esta sí impacta: se compara con el objetivo elegido en la Actividad 1.4, y gana el nivel de rigor más exigente entre los dos.</p>
+    </div>
+    ${navRow('Continuar →', ok)}
+  `;
+}
+
+/* ================= PROCESO 1 ================= */
+function renderP1_1a(){
+  const g = state.gate;
+  const gateOk = g.solicitante.trim().length>0 && !!(state.role!=='ei' || (g.contratoRef.trim().length>0 || state.archivos.contrato));
+
+  let contractHtml = '';
+  let contractOk = true;
+  if(state.role==='ei'){
+    const c = state.contractReview;
+    contractOk = !!(c.perspectiva && c.identidad.trim().length>0 &&
+      (c.alcance.trim().length>0 || state.archivos.alcance) &&
+      c.mecanismoEntrega.trim().length>0 && c.responsableRigor.trim().length>0);
+    contractHtml = `
+      <div class="io-box actividad" style="margin-top:10px;">
+        <div class="io-label actividad">⚙ Revisión del encargo contractual (exclusivo del Evaluador independiente)</div>
+        <p style="font-size:.8rem; color:var(--muted); margin-top:6px;">ISO/IEC 25041 exige revisar el encargo contractual antes de seguir. Cargá los datos reales del contrato, o adjuntá el documento cuando el contenido sea extenso.</p>
+        <label class="field">Perspectiva a adoptar <span class="hint">— ¿el solicitante actúa como Desarrollador o como Adquiriente?</span></label>
+        <div style="display:flex; gap:10px; margin-top:8px;">
+          <button class="btn btn-sm ${c.perspectiva==='dev'?'btn-primary':'btn-secondary'}" data-action="contract-perspectiva" data-v="dev">Desarrollador</button>
+          <button class="btn btn-sm ${c.perspectiva==='adq'?'btn-primary':'btn-secondary'}" data-action="contract-perspectiva" data-v="adq">Adquiriente</button>
+        </div>
+        <label class="field">Identidad del solicitante (según el contrato)</label>
+        <input type="text" data-bind="contractReview.identidad" value="${esc(c.identidad)}" placeholder="Nombre de la persona u organización solicitante">
+
+        <label class="field">Alcance de la evaluación <span class="hint">(qué se incluye y qué se excluye)</span></label>
+        <textarea data-bind="contractReview.alcance" placeholder="Describí el alcance, o adjuntá el documento completo">${esc(c.alcance)}</textarea>
+        ${fileAttach('alcance')}
+
+        <label class="field">Cláusulas de confidencialidad <span class="hint">(opcional)</span></label>
+        <textarea data-bind="contractReview.confidencialidad" placeholder="Describí las cláusulas, o adjuntá el documento">${esc(c.confidencialidad)}</textarea>
+        ${fileAttach('confidencialidad')}
+
+        <label class="field">Mecanismo de entrega y aprobación del informe final</label>
+        <input type="text" data-bind="contractReview.mecanismoEntrega" value="${esc(c.mecanismoEntrega)}" placeholder="Ej: entrega por correo, aprobación por el comité de calidad">
+
+        <label class="field">Responsable de aprobar el nivel de rigor de la evaluación</label>
+        <input type="text" data-bind="contractReview.responsableRigor" value="${esc(c.responsableRigor)}" placeholder="Nombre o cargo">
+
+        <label class="field">Observaciones sobre posibles contradicciones entre alcance y perspectiva <span class="hint">(opcional; dejalo en blanco si no hay ninguna)</span></label>
+        <textarea data-bind="contractReview.observaciones" placeholder="">${esc(c.observaciones)}</textarea>
+      </div>
+    `;
+  }
+
+  const entradaItems = [
+    `<span>Rol seleccionado: <b>${ROLE_LABEL[state.role]||'—'}</b></span>`,
+    `<span>Sistema definido: <b>${esc(sysName())}</b>${state.sistema.descripcion? ' — '+esc(state.sistema.descripcion) : ''}</span>`,
+  ];
+  const salidaItems = [];
+  salidaItems.push(`<span>Verificación previa: <b>${gateOk?'completa':'pendiente'}</b></span>`);
+  if(state.role==='ei') salidaItems.push(`<span>Perspectiva confirmada: <b>${state.contractReview.perspectiva? ROLE_LABEL[state.contractReview.perspectiva] : 'pendiente'}</b></span>`);
+
+  return `
+    <span class="eyebrow">Proceso 1 · Definir la evaluación</span>
+    <h1 class="h1">Establecer el propósito — Verificación previa</h1>
+    ${ioBox('entrada', 'Entrada (viene de pasos anteriores)', entradaItems)}
+    <div class="io-box actividad" style="margin-top:16px;">
+      <div class="io-label actividad">⚙ Actividad: confirmar que la evaluación puede iniciarse</div>
+      <label class="field">Solicitante <span class="hint">(persona u organización que requiere la evaluación)</span></label>
+      <input type="text" data-bind="gate.solicitante" value="${esc(g.solicitante)}" placeholder="Nombre del solicitante">
+      <label class="field">Ubicación o referencia del sistema <span class="hint">(opcional: repositorio, enlace, etc.)</span></label>
+      <input type="text" data-bind="gate.ubicacionSistema" value="${esc(g.ubicacionSistema)}" placeholder="Ej: repositorio interno, carpeta compartida...">
+      ${state.role==='ei' ? `
+      <label class="field">Referencia del contrato o solicitud formal</label>
+      <input type="text" data-bind="gate.contratoRef" value="${esc(g.contratoRef)}" placeholder="Ej: número de contrato, fecha de recepción">
+      ${fileAttach('contrato')}
+      ` : ''}
+      ${contractHtml}
+    </div>
+    ${ioBox('salida', 'Salida de esta actividad (entra a la siguiente)', salidaItems)}
+    ${navRow('Continuar →', gateOk && contractOk)}
+  `;
+}
+
+function renderP1_1b(){
+  const sc = etapaScore(state.etapaCriterios);
+  const entradaItems = [`<span>Verificación previa: <b>completa</b></span>`, `<span>Sistema: <b>${esc(sysName())}</b></span>`];
+  const salidaItems = [`<span>Etapa del producto: <b>${etapaResultado(sc)}</b> (${sc}/4 criterios)</span>`];
+  return `
+    <span class="eyebrow">Proceso 1 · Definir la evaluación</span>
+    <h1 class="h1">Establecer el propósito — Etapa del producto</h1>
+    ${ioBox('entrada', 'Entrada (viene de pasos anteriores)', entradaItems)}
+    <div class="io-box actividad" style="margin-top:16px;">
+      <div class="io-label actividad">⚙ Actividad: clasificar en qué etapa está el producto</div>
+      ${ETAPA_CRITERIOS.map((c,i)=>`
+        <div class="switch-row">
+          <span style="font-size:.88rem;">${c}</span>
+          <label class="switch"><input type="checkbox" data-action="etapa-toggle" data-i="${i}" ${state.etapaCriterios[i]?'checked':''}><span class="track"></span><span class="knob"></span></label>
+        </div>`).join('')}
+      <div class="score-box"><span class="n">${sc}/4</span><span>${etapaResultado(sc)}</span></div>
+    </div>
+    ${ioBox('salida', 'Salida de esta actividad (entra a la siguiente)', salidaItems)}
+    ${navRow('Continuar →')}
+  `;
+}
+
+function renderP1_1c(){
+  const o = state.objetivo1_1;
+  const lista = objetivoLista();
+  const persp = perspectivaEfectiva();
+  const sc = etapaScore(state.etapaCriterios);
+  const showNGT = o.seleccionados.length > 2;
+
+  let ngtHtml = '';
+  if(showNGT){
+    const ngt = o.ngt || { participantes:0, puntos:{} };
+    const maxPts = (ngt.participantes||0)*6;
+    ngtHtml = `
+      <div class="io-box actividad" style="margin-top:14px; background:var(--grad-soft);">
+        <div class="io-label actividad">⚙ Subactividad: calculadora de priorización (NGT reducida)</div>
+        <p style="font-size:.8rem; color:var(--muted); margin-top:6px;">Elegiste más de dos objetivos. Cargá el resultado de la votación que hiciste con tu equipo; el 40% del puntaje posible decide cuáles quedan.</p>
+        <label class="field">Número de participantes</label>
+        <input type="number" style="max-width:120px" data-bind-num="objetivo1_1.ngt.participantes" value="${ngt.participantes||''}">
+        ${o.seleccionados.map(name=>{
+          const pts = (ngt.puntos && ngt.puntos[name]) || 0;
+          const pass = maxPts>0 && (pts/maxPts) >= 0.4;
+          return `<div class="switch-row">
+            <span style="font-size:.85rem;">${name}</span>
+            <input type="number" style="width:80px; margin-top:0;" data-ngt-pts="${esc(name)}" value="${pts||''}" placeholder="pts">
+            <span class="${pass?'tag-done':'tag-pending'}">${maxPts>0? (pass?'Queda':'Se descarta') : '—'}</span>
+          </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  let extra = '';
+  if(state.role==='adq'){
+    const ca = o.contextoAdquisicion;
+    extra = `
+      <div class="io-box actividad" style="margin-top:14px;">
+        <div class="io-label actividad">⚙ Subactividad: contexto de adquisición (condicional)</div>
+        <label class="check-row"><input type="checkbox" data-action="ca-toggle" ${ca.esFormal?'checked':''}><span>¿Esta evaluación es parte de un proceso de adquisición formal?</span></label>
+        ${ca.esFormal? `
+        <label class="field">Proceso de adquisición a seguir</label>
+        <input type="text" data-bind="objetivo1_1.contextoAdquisicion.proceso" value="${esc(ca.proceso)}">
+        <label class="field">Alcance de aplicación</label>
+        <select data-bind="objetivo1_1.contextoAdquisicion.alcance">
+          <option value="">Seleccionar…</option>
+          <option value="especifica" ${ca.alcance==='especifica'?'selected':''}>Aplicación específica</option>
+          <option value="conjunto" ${ca.alcance==='conjunto'?'selected':''}>Conjunto de aplicaciones</option>
+          <option value="generica" ${ca.alcance==='generica'?'selected':''}>Gama genérica</option>
+        </select>` : ''}
+      </div>`;
+  }
+
+  const entradaItems = [
+    `<span>Rol: <b>${ROLE_LABEL[state.role]}</b>${state.role==='ei'?` (perspectiva: <b>${ROLE_LABEL[persp]||'—'}</b>)`:''}</span>`,
+    `<span>Etapa del producto: <b>${etapaResultado(sc)}</b> (${sc}/4)</span>`,
+    ...(state.sistema.descripcion.trim() ? [`<span>Necesidad declarada: <i>"${esc(state.sistema.descripcion)}"</i></span>`] : []),
+  ];
+  const salidaItems = [`<span>Objetivo(s) de mantenibilidad: <b>${o.seleccionados.join('; ') || 'ninguno todavía'}</b></span>`];
+
+  return `
+    <span class="eyebrow">Proceso 1 · Definir la evaluación</span>
+    <h1 class="h1">Establecer el propósito — Objetivo de mantenibilidad</h1>
+    ${ioBox('entrada', 'Entrada (viene de pasos anteriores)', entradaItems)}
+    <div class="io-box actividad" style="margin-top:16px;">
+      <div class="io-label actividad">⚙ Actividad: elegir el objetivo de mantenibilidad de la lista aplicable</div>
+      ${lista.length===0 ? '<div class="io-empty">Confirmá primero la perspectiva (Evaluador independiente) o la etapa del producto.</div>' : lista.map(name=>{
+        const sel = o.seleccionados.includes(name);
+        return `<label class="check-row"><input type="checkbox" data-action="obj-toggle" data-name="${esc(name)}" ${sel?'checked':''}><span>${name}</span></label>`;
+      }).join('')}
+    </div>
+    ${ngtHtml}
+    ${extra}
+    ${ioBox('salida', 'Salida de esta actividad (entra a la siguiente)', salidaItems)}
+    ${navRow('Continuar →', o.seleccionados.length>0)}
+  `;
+}
+
+function renderP1_1d(){
+  const sc = etapaScore(state.etapaCriterios);
+  const c = state.cierre1_1;
+  const entradaItems = [
+    `<span>Sistema: <b>${esc(sysName())}</b></span>`,
+    `<span>Etapa del producto: <b>${etapaResultado(sc)}</b> (${sc}/4)</span>`,
+    `<span>Objetivo(s): <b>${state.objetivo1_1.seleccionados.join('; ') || '—'}</b></span>`,
+  ];
+  const salidaItems = [`<span><b>Propósito de la evaluación de mantenibilidad</b>, aprobado y registrado — entrada obligatoria de la Actividad 1.2</span>`];
+  return `
+    <span class="eyebrow">Proceso 1 · Definir la evaluación</span>
+    <h1 class="h1">Establecer el propósito — Validación y cierre</h1>
+    ${ioBox('entrada', 'Entrada (todo lo definido en esta actividad)', entradaItems)}
+    <div class="io-box actividad" style="margin-top:16px;">
+      <div class="io-label actividad">⚙ Actividad: validar y cerrar</div>
+      <label class="check-row" style="margin-top:0;">
+        <input type="checkbox" data-action="cierre11-aprobado-toggle" ${c.aprobado?'checked':''}>
+        <span>Marco esto como aprobado por el solicitante</span>
+      </label>
+      <label class="field">Nombre de quien aprueba</label>
+      <input type="text" data-bind="cierre1_1.aprobadoPor" value="${esc(c.aprobadoPor)}">
+    </div>
+    ${ioBox('salida', 'Salida de la Actividad 1.1 completa', salidaItems)}
+    ${navRow('Cerrar Actividad 1.1 →', c.aprobado && c.aprobadoPor.trim().length>0)}
+  `;
+}
+
+function renderP1_2(){
+  const rows = state.entidades.map(e=>`
+    <div class="entity-row" style="flex-wrap:wrap;">
+      <span class="nm">${esc(e.nombre)}</span><span class="tp">${esc(e.tipo)}</span>
+      ${state.role==='ei' ? `<span class="tp" style="font-size:.76rem;">${e.version? 'v.'+esc(e.version):'sin versión'} ${e.fecha? '· '+esc(e.fecha):''}</span>` : ''}
+      <button class="btn btn-secondary btn-sm" data-action="entidad-quitar" data-id="${e.id}">Quitar</button>
+    </div>`).join('');
+  const entradaItems = state.role==='ei' ? [`<span>Rol: <b>Evaluador independiente</b> — ISO/IEC 25041 (9.2.4) exige registrar versión y fecha de cada componente recibido</span>`] : [];
+  return `
+    <span class="eyebrow">Proceso 1 · Definir la evaluación</span>
+    <h1 class="h1">Identificar las entidades objetivo</h1>
+    ${state.role==='ei' ? ioBox('entrada', 'Entrada (exigencia normativa para este rol)', entradaItems) : ''}
+    <p class="lede" style="margin-top:16px;">Agregá los componentes de <b>${esc(sysName())}</b> que van a entrar en el alcance de esta evaluación (código, documentación, historial de trabajo, pruebas...).</p>
+    <div class="card">
+      ${state.entidades.length ? rows : '<div class="empty-state">Todavía no agregaste ningún componente.</div>'}
+      <div class="add-row">
+        <input type="text" id="nueva-entidad-nombre" placeholder="Nombre del componente (ej: código fuente del backend)">
+        <select id="nueva-entidad-tipo">${TIPO_ARTEFACTO.map(t=>`<option value="${t}">${t}</option>`).join('')}</select>
+        ${state.role==='ei' ? `
+        <input type="text" id="nueva-entidad-version" placeholder="Versión (ej: v2.1)" style="max-width:130px;">
+        <input type="text" id="nueva-entidad-fecha" placeholder="Fecha (ej: 28/07/2026)" style="max-width:150px;">
+        ` : ''}
+        <button class="btn btn-secondary" data-action="entidad-agregar">+ Agregar</button>
+      </div>
+      ${state.role==='ei' ? '<p class="io-empty">Versión y fecha quedan registradas para esta sesión, como exige la norma para este rol — no hay persistencia entre sesiones (ver limitaciones del prototipo).</p>' : ''}
+    </div>
+    ${navRow('Confirmar alcance →', state.entidades.length>0)}
+  `;
+}
+
+function tipoMedidaDeEtapa(){
+  const etapa = etapaResultado(etapaScore(state.etapaCriterios));
+  return etapa==='Intermedio'
+    ? { tipo:'interna', motivo:'Producto intermedio, en implementación → medida interna (ISO/IEC 25041, 7.3.2).' }
+    : { tipo:'externa', motivo:'Producto entregable, en integración de sistema → medida externa y de calidad en uso (ISO/IEC 25041, 7.3.2). Se muestra "externa" como principal; "calidad en uso" también aplica.' };
+}
+function renderP1_3(){
+  const td = tipoMedidaDeEtapa();
+  const etapa = etapaResultado(etapaScore(state.etapaCriterios));
+  const TIPO_LABEL = { interna:'Interna', externa:'Externa (+ calidad en uso)', uso:'Calidad en uso' };
+  const entradaItems = [`<span>Etapa del producto (Actividad 1.1b): <b>${etapa}</b></span>`];
+  const salidaItems = activeSubcars().map(k=>`<span>${SUBCAR_INFO[k].label}: <b>${TIPO_LABEL[td.tipo]}</b></span>`);
+  return `
+    <span class="eyebrow">Proceso 1 · Definir la evaluación</span>
+    <h1 class="h1">Definir los criterios de mantenibilidad</h1>
+    ${ioBox('entrada', 'Entrada (viene de la Actividad 1.1b)', entradaItems)}
+    <p class="lede" style="margin-top:16px;">Elegí qué subcaracterísticas de ISO/IEC 25010 aplican a ${esc(sysName())}.</p>
+    <div class="card">
+      ${SUBCAR_KEYS.map(k=>`
+        <div class="switch-row" style="align-items:flex-start;">
+          <label class="check-row" style="margin-top:0;"><input type="checkbox" data-action="subcar-toggle" data-k="${k}" ${state.subcaracteristicas[k]?'checked':''}><span><b>${SUBCAR_INFO[k].label}</b></span></label>
+          ${state.subcaracteristicas[k] ? `<span class="pill">${TIPO_LABEL[td.tipo]}</span>` : ''}
+        </div>`).join('')}
+      <p class="io-empty" style="margin-top:14px;">${td.motivo}</p>
+    </div>
+    ${ioBox('salida', 'Salida de esta actividad (entra a la Actividad 2.2)', salidaItems)}
+    ${navRow('Confirmar criterios →', activeSubcars().length>0)}
+  `;
+}
+
+function renderP1_4(){
+  const d = derivarRigorFinal();
+  const rr = state.rigorRequerido;
+  const modoManual = rr.modo==='manual';
+  const nivelFinal = nivelRigorEfectivo();
+
+  const entradaItems = [
+    `<span>Objetivo(s) de mantenibilidad (Actividad 1.1c): <b>${state.objetivo1_1.seleccionados.join('; ') || '—'}</b></span>`,
+    `<span>Criticidad de uso declarada (pantalla "Sistema"): <b>${state.sistema.criticidad || '—'}</b></span>`,
+  ];
+  const salidaItems = nivelFinal ? [`<span>Nivel de rigor requerido: <b>${nivelFinal}</b></span>`] : [];
+
+  return `
+    <span class="eyebrow">Proceso 1 · Definir la evaluación</span>
+    <h1 class="h1">Definir los requisitos de rigor</h1>
+    ${ioBox('entrada', 'Entrada (viene de 1.1c y de la pantalla "Sistema")', entradaItems)}
+    <div class="io-box actividad" style="margin-top:16px;">
+      <div class="io-label actividad">⚙ Rigor derivado automáticamente</div>
+      ${d.detalle.map(x=>`<div class="io-item"><span>Objetivo — ${x.name} → <b>${x.nivel}</b> <span style="color:var(--muted);">(${x.motivo})</span></span></div>`).join('')}
+      ${d.nivelCriticidad ? `<div class="io-item"><span>Criticidad de uso — ${state.sistema.criticidad} → <b>${d.nivelCriticidad}</b></span></div>` : ''}
+      <div class="score-box"><span class="n">${d.nivel||'—'}</span><span>nivel derivado (el más exigente entre objetivo${d.nivelCriticidad?' y criticidad':''}${d.fuente? ' — ganó: '+d.fuente : ''})</span></div>
+
+      <label class="check-row" style="margin-top:18px;">
+        <input type="checkbox" data-action="rigor-override-toggle" ${modoManual?'checked':''}>
+        <span>No estoy de acuerdo con el nivel derivado; quiero fijarlo manualmente</span>
+      </label>
+      ${modoManual? `
+      <label class="field">Nivel de rigor manual</label>
+      <select data-action="rigor-manual-nivel">
+        <option value="">Seleccionar…</option>
+        <option value="Bajo" ${rr.manualNivel==='Bajo'?'selected':''}>Bajo</option>
+        <option value="Medio" ${rr.manualNivel==='Medio'?'selected':''}>Medio</option>
+        <option value="Alto" ${rr.manualNivel==='Alto'?'selected':''}>Alto</option>
+      </select>
+      <label class="field">Justificación de por qué se anula el nivel derivado <span class="hint">(obligatoria)</span></label>
+      <textarea data-bind="rigorRequerido.manualMotivo" placeholder="Explicá por qué el nivel derivado no corresponde en este caso">${esc(rr.manualMotivo)}</textarea>
+      ` : ''}
+    </div>
+    ${ioBox('salida', 'Salida de esta actividad (entra a la Actividad 2.2)', salidaItems)}
+    ${navRow('Confirmar rigor →', !!nivelFinal && (!modoManual || (rr.manualNivel && rr.manualMotivo.trim().length>0)))}
+  `;
+}
+
+/* ================= PROCESO 2 ================= */
+function componentesFinales(){
+  // Entities from 1.2 that were NOT split keep as-is; entities that were split are replaced by their sub-components.
+  const out = [];
+  state.entidades.forEach(e=>{
+    const hijos = state.subComponentes.filter(s=>s.padre===e.id);
+    if(hijos.length){ hijos.forEach(h=>out.push({ nombre:h.nombre, tipo:e.tipo+' (submódulo)', origen:e.nombre })); }
+    else out.push({ nombre:e.nombre, tipo:e.tipo, origen:null });
+  });
+  return out;
+}
+function renderP2_1(){
+  const entradaItems = [`<span>Entidades objetivo (Actividad 1.2): <b>${state.entidades.length}</b> componente(s)</span>`];
+  const comps = componentesFinales();
+  const salidaItems = [`<span>Componentes a evaluar individualmente: <b>${comps.length}</b></span>`];
+  return `
+    <span class="eyebrow">Proceso 2 · Diseñar la evaluación</span>
+    <h1 class="h1">Identificar los componentes que serán evaluados</h1>
+    ${ioBox('entrada', 'Entrada (viene de la Actividad 1.2)', entradaItems)}
+    <p class="lede" style="margin-top:16px;">Para cada entidad, revisá si es heterogénea: si contiene partes de naturaleza distinta que necesiten un módulo de valoración propio (ISO/IEC 25040, 5.3.3.1). Si no la dividís, se evalúa como una sola unidad.</p>
+    <div class="card">
+      ${state.entidades.map(e=>{
+        const hijos = state.subComponentes.filter(s=>s.padre===e.id);
+        return `
+        <div style="padding:12px 0; border-bottom:1px solid var(--line);">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div><b>${esc(e.nombre)}</b> <span class="tp">(${esc(e.tipo)})</span></div>
+            <button class="btn btn-secondary btn-sm" data-action="subcomp-mostrar-form" data-padre="${e.id}">+ Dividir en sub-componentes</button>
+          </div>
+          ${hijos.map(h=>`<div class="entity-row" style="padding-left:18px;"><span class="nm">↳ ${esc(h.nombre)}</span><button class="btn btn-secondary btn-sm" data-action="subcomp-quitar" data-id="${h.id}">Quitar</button></div>`).join('')}
+          ${state.subcompFormAbierto===e.id ? `
+          <div class="add-row" style="padding-left:18px;">
+            <input type="text" id="nuevo-subcomp-nombre" placeholder="Nombre del sub-componente (ej: módulo de autorización)">
+            <button class="btn btn-secondary" data-action="subcomp-agregar" data-padre="${e.id}">+ Agregar</button>
+          </div>` : ''}
+        </div>`;
+      }).join('') || '<div class="empty-state">No hay entidades cargadas en la Actividad 1.2.</div>'}
+    </div>
+    ${ioBox('salida', 'Salida de esta actividad (entra a la Actividad 2.2)', salidaItems)}
+    ${navRow('Continuar →')}
+  `;
+}
+
+function renderP2_2(){
+  const requerido = nivelRigorEfectivo();
+  const blocks = activeSubcars().map(k=>{
+    const info = SUBCAR_INFO[k];
+    const selected = state.modulos[k]||[];
+    return `
+    <div class="subcar-block">
+      <h4>${info.label} <span class="src-tag">ISO/IEC 25023</span></h4>
+      ${info.measures.map(m=>{
+        const isSel = selected.includes(m.id);
+        const ok = cumpleRigor(m.fuente, requerido);
+        let gapHtml = '';
+        if(isSel && !ok){
+          gapHtml = `
+            <div class="maturity-box" style="margin:6px 0 10px 26px;">
+              El rigor requerido es <b>${requerido}</b>, y ${m.fuente} por sí sola típicamente alcanza <b>${RIGOR_POR_FUENTE[m.fuente]}</b>. Para llegar a ${requerido}, confirmá una revisión humana adicional sobre esta medida.
+              <label class="check-row" style="margin-top:8px;">
+                <input type="checkbox" data-action="revision-adicional-toggle" data-k="${m.id}" ${state.revisionAdicional[m.id]?'checked':''}>
+                <span>Confirmo revisión humana adicional sobre "${m.label}"</span>
+              </label>
+            </div>`;
+        }
+        const md = state.moduloDatos[m.id] || {};
+        let datosHtml = '';
+        if(isSel){
+          datosHtml = `
+            <div class="io-box actividad" style="margin:6px 0 10px 26px; padding:12px 14px;">
+              <label class="field" style="margin-top:0;">Necesidad de información <span class="hint">(qué necesitás saber concretamente con esta medida)</span></label>
+              <input type="text" data-bind="moduloDatos.${m.id}.necesidad" value="${esc(md.necesidad)}" placeholder="Ej: conocer el grado de acoplamiento del módulo crítico">
+              <label class="field">Herramienta, versión y origen <span class="hint">(opcional)</span></label>
+              <input type="text" data-bind="moduloDatos.${m.id}.herramienta" value="${esc(md.herramienta)}" placeholder="Ej: SonarQube 10.4, proveedor externo">
+              <label class="field">Margen de error admisible <span class="hint">(opcional)</span></label>
+              <input type="text" data-bind="moduloDatos.${m.id}.margenError" value="${esc(md.margenError)}" placeholder="Ej: ± 5%">
+            </div>`;
+        }
+        return `<label class="measure-row">
+          <input type="checkbox" data-action="modulo-toggle" data-k="${k}" data-m="${m.id}" ${isSel?'checked':''}>
+          <span>${m.label}</span>
+          <span class="src-tag">${m.fuente}</span>
+          ${isSel ? `<span class="${ok?'tag-done':'tag-pending'}">${ok?'Cumple el rigor':'No alcanza el rigor'}</span>` : ''}
+        </label>${datosHtml}${gapHtml}`;
+      }).join('')}
+    </div>`;
+  }).join('');
+
+  const sel = allSelectedMeasureIds();
+  const gapsResueltos = sel.every(s=>{
+    const m = SUBCAR_INFO[s.subcar].measures.find(mm=>mm.id===s.id);
+    return cumpleRigor(m.fuente, requerido) || state.revisionAdicional[s.id];
+  });
+  const necesidadesCompletas = sel.every(s=> (state.moduloDatos[s.id]||{}).necesidad && state.moduloDatos[s.id].necesidad.trim().length>0);
+
+  let roleHtml = '';
+  if(state.role==='adq'){
+    const at = state.aprovechamientoTerceros;
+    roleHtml = `
+      <div class="io-box actividad" style="margin-top:16px;">
+        <div class="io-label actividad">⚙ Subactividad: aprovechamiento de evaluaciones de terceros (condicional)</div>
+        <label class="check-row" style="margin-top:8px;"><input type="checkbox" data-action="terceros-toggle" ${at.aplica?'checked':''}><span>¿Vas a aprovechar una evaluación de mantenibilidad ya hecha por un tercero, en vez de medir de cero?</span></label>
+        ${at.aplica? `
+        <p style="font-size:.8rem; color:var(--muted); margin-top:8px;">Antes de darle crédito, confirmá las 4 condiciones (ISO/IEC 25041, 8.3.2):</p>
+        <label class="check-row"><input type="checkbox" data-action="terceros-item" data-k="rigor" ${at.rigor?'checked':''}><span>El rigor de esa evaluación es consistente con el nivel de integridad requerido acá.</span></label>
+        <label class="check-row"><input type="checkbox" data-action="terceros-item" data-k="informe" ${at.informe?'checked':''}><span>El informe identifica versión, alcance, criterios de decisión y conclusiones.</span></label>
+        <label class="check-row"><input type="checkbox" data-action="terceros-item" data-k="deficiencias" ${at.deficiencias?'checked':''}><span>El informe identifica deficiencias, la acción correctiva recomendada, y si se llevó a cabo.</span></label>
+        <label class="check-row"><input type="checkbox" data-action="terceros-item" data-k="perfil" ${at.perfil?'checked':''}><span>Quienes evaluaron tenían perfil adecuado, incluida independencia total del proveedor.</span></label>
+        ` : ''}
+      </div>`;
+  }
+  if(state.role==='ei'){
+    const es = state.especificacion;
+    roleHtml = `
+      <div class="io-box actividad" style="margin-top:16px;">
+        <div class="io-label actividad">⚙ Verificación exclusiva del Evaluador independiente</div>
+        <label class="check-row" style="margin-top:8px;"><input type="checkbox" data-action="especificacion-toggle" data-k="componentesSuficientes" ${es.componentesSuficientes?'checked':''}><span>Los componentes de la descripción del producto (Actividad 1.2) dan toda la información necesaria para evaluar.</span></label>
+        <label class="check-row"><input type="checkbox" data-action="especificacion-toggle" data-k="medicionesSuficientes" ${es.medicionesSuficientes?'checked':''}><span>Las mediciones especificadas son suficientes y consistentes con el estado de la técnica.</span></label>
+        <p style="font-size:.8rem; color:var(--muted); margin-top:8px;">Si alguna no se cumple, hay que volver a la Actividad 1.2 a agregar el componente faltante, o reducir los objetivos de la Actividad 1.1.</p>
+        <label class="check-row" style="margin-top:12px;"><input type="checkbox" data-action="especificacion-toggle" data-k="aprobada" ${es.aprobada?'checked':''}><span>Esta especificación fue aprobada mediante revisión conjunta con el solicitante.</span></label>
+        <label class="field">Aprobada por</label>
+        <input type="text" data-bind="especificacion.aprobadaPor" value="${esc(es.aprobadaPor)}">
+      </div>`;
+  }
+
+  const roleGateOk = state.role!=='ei' || (state.especificacion.componentesSuficientes && state.especificacion.medicionesSuficientes && state.especificacion.aprobada && state.especificacion.aprobadaPor.trim().length>0);
+
+  const entradaItems = [`<span>Nivel de rigor requerido (Actividad 1.4): <b>${requerido||'—'}</b></span>`, `<span>Componentes a evaluar (Actividad 2.1): <b>${componentesFinales().length}</b></span>`];
+  const salidaItems = [`<span>Medidas seleccionadas: <b>${sel.length}</b>, con necesidad de información documentada y rigor cumplido</span>`];
+
+  return `
+    <span class="eyebrow">Proceso 2 · Diseñar la evaluación</span>
+    <h1 class="h1">Seleccionar los módulos de valoración</h1>
+    ${ioBox('entrada', 'Entrada (viene de la Actividad 1.4 y 2.1)', entradaItems)}
+    <p class="lede" style="margin-top:16px;">Para cada subcaracterística elegida en 1.3, marcá qué medidas de ISO/IEC 25023 se van a aplicar.</p>
+    ${blocks}
+    ${roleHtml}
+    ${ioBox('salida', 'Salida de esta actividad', salidaItems)}
+    ${navRow('Continuar →', sel.length>0 && gapsResueltos && necesidadesCompletas && roleGateOk)}
+  `;
+}
+
+function renderP2_3(){
+  const keys = activeSubcars();
+  const n = normalizeWeights(state.pesos, keys);
+  const requerido = nivelRigorEfectivo();
+  const necesitaJustificacion = requerido === 'Alto';
+  const entradaItems = [`<span>Nivel de rigor requerido (Actividad 1.4): <b>${requerido||'—'}</b></span>`];
+  const salidaItems = [`<span>Ponderación por subcaracterística${necesitaJustificacion?', con justificación registrada':''}</span>`];
+  return `
+    <span class="eyebrow">Proceso 2 · Diseñar la evaluación</span>
+    <h1 class="h1">Determinar los métodos de análisis</h1>
+    ${ioBox('entrada', 'Entrada (viene de la Actividad 1.4)', entradaItems)}
+    <p class="lede" style="margin-top:16px;">Definí cuánto pesa cada subcaracterística elegida en el resultado final.</p>
+    <div class="card">
+      ${keys.map(k=>`
+        <div class="weight-row">
+          <label>${SUBCAR_INFO[k].label} <span class="val">${Math.round(n[k])}%</span></label>
+          <input type="range" min="0" max="100" data-weight="${k}" value="${state.pesos[k]}">
+        </div>`).join('')}
+      <div class="stack-bar">${keys.map((k,i)=>`<div style="width:${n[k]}%; background:hsl(${260+i*30},60%,50%);"></div>`).join('')}</div>
+      ${necesitaJustificacion? `
+      <div class="maturity-box" style="background:var(--grad-soft); border-left-color:var(--violet); color:var(--ink); margin-top:18px;">
+        El rigor requerido es <b>Alto</b>. ISO/IEC 25040 (5.2.3.4) exige, en ese caso, que la ponderación quede documentada y justificada — no alcanza con mover los sliders.
+        <label class="field">Justificación de la ponderación elegida</label>
+        <textarea data-bind="pesoJustificacion" placeholder="Explicá por qué cada subcaracterística recibió ese peso, y no otro">${esc(state.pesoJustificacion)}</textarea>
+      </div>` : ''}
+      <div class="io-box actividad" style="margin-top:18px;">
+        <div class="io-label actividad">⚙ Criterio de decisión por medida (ISO/IEC 25040, 5.3.3.3)</div>
+        <p style="font-size:.85rem; margin-top:8px;">Este es el corte que la Actividad 4.3 va a usar para traducir cada valor medido a un nivel de calificación:</p>
+        <div class="pill-row">
+          <span class="pill">0–39 → Bajo</span><span class="pill">40–69 → Medio</span><span class="pill">70–100 → Alto</span>
+        </div>
+      </div>
+    </div>
+    ${ioBox('salida', 'Salida de esta actividad', salidaItems)}
+    ${navRow('Continuar →', !necesitaJustificacion || state.pesoJustificacion.trim().length>0)}
+  `;
+}
+
+function renderP2_4(){
+  const opts = [
+    { k:'total', title:'Evaluación total', desc:'Aprobado/reprobado, o puntaje con valor estándar.' },
+    { k:'sub', title:'Por subcaracterística', desc:'Fortalezas, debilidades y requisitos no satisfechos.' },
+    { k:'comparacion', title:'Comparación', desc:'Candidatos que satisfacen las condiciones, con puntaje.' },
+    { k:'prediccion', title:'Predicción', desc:'Expectativa de aprobado/reprobado al final del desarrollo.' },
+    { k:'mejoras', title:'Señalamiento de mejoras', desc:'Aspectos correctivos y recomendaciones con prioridad.' },
+  ];
+  return `
+    <span class="eyebrow">Proceso 2 · Diseñar la evaluación</span>
+    <h1 class="h1">Definir las salidas de la evaluación</h1>
+    <div class="grid2">
+      ${opts.map(o=>`<label class="card out-card ${state.salidas[o.k]?'sel':''}"><input type="checkbox" data-action="toggle-salida" data-k="${o.k}" ${state.salidas[o.k]?'checked':''}><div><h4 style="font-size:.9rem;">${o.title}</h4><p style="font-size:.8rem; color:var(--muted); margin-top:4px;">${o.desc}</p></div></label>`).join('')}
+    </div>
+    <div class="note-box">ISO/IEC 25040 (Tabla 3) advierte que, sin un modelo de diagnóstico, no se pueden obtener puntajes objetivos ni fortalezas/debilidades — solo con una especificación de requisitos alcanza para aprobado/reprobado. El modelo de SMEF (Actividad 2.2) ya es un modelo de diagnóstico, así que las 5 categorías de arriba están disponibles sin restricción.</div>
+    ${navRow('Continuar a Planificar →')}
+  `;
+}
+
+/* ================= PROCESO 3 ================= */
+function renderP3_1(){
+  const acts = [ {k:'aplicar', t:'Aplicar los módulos de valoración diseñados'}, {k:'medir', t:'Registrar las mediciones de cada módulo'}, {k:'analizar', t:'Analizar y consolidar los resultados'}, {k:'informe', t:'Elaborar el informe final de evaluación'} ];
+  return `
+    <span class="eyebrow">Proceso 3 · Planificar la evaluación</span>
+    <h1 class="h1">Identificar las actividades de la evaluación</h1>
+    <div class="card">${acts.map(a=>`<label class="check-row"><input type="checkbox" data-action="plan-act-toggle" data-k="${a.k}" ${state.actividadesPlan[a.k]?'checked':''}><span>${a.t}</span></label>`).join('')}</div>
+    <div class="maturity-box">Los Procesos 3 a 5 todavía no tienen la misma redacción normativa detallada que los Procesos 1 y 2 de SMEF; estos pasos son una aproximación razonable, no omitida.</div>
+    ${navRow('Continuar →')}
+  `;
+}
+function renderP3_2(){
+  return `
+    <span class="eyebrow">Proceso 3 · Planificar la evaluación</span>
+    <h1 class="h1">Determinar el personal y el cronograma</h1>
+    <div class="card">
+      <label class="field">Responsable de la ejecución</label>
+      <input type="text" data-bind="personal.responsable" value="${esc(state.personal.responsable)}">
+      <label class="field">Fecha estimada de cierre</label>
+      <input type="text" data-bind="personal.fecha" value="${esc(state.personal.fecha)}">
+    </div>
+    ${navRow('Continuar →')}
+  `;
+}
+function renderP3_3(){
+  return `
+    <span class="eyebrow">Proceso 3 · Planificar la evaluación</span>
+    <h1 class="h1">Registrar el plan de evaluación</h1>
+    <div class="card">
+      <div class="pill-row">${Object.entries(state.actividadesPlan).filter(([,v])=>v).map(([k])=>`<span class="pill">${({aplicar:'Aplicar módulos',medir:'Medir',analizar:'Analizar',informe:'Informe'})[k]}</span>`).join('')}</div>
+      <p style="margin-top:14px; font-size:.9rem;"><b>Sistema:</b> ${esc(sysName())}</p>
+      <p style="font-size:.9rem; margin-top:4px;"><b>Responsable:</b> ${state.personal.responsable || '—'}</p>
+      <p style="font-size:.9rem; margin-top:4px;"><b>Fecha estimada:</b> ${state.personal.fecha || '—'}</p>
+      <p style="font-size:.9rem; margin-top:4px;"><b>Rigor acordado:</b> ${nivelRigorEfectivo() || '—'}</p>
+    </div>
+    ${navRow('Continuar →')}
+  `;
+}
+function renderP3_4(){
+  return `
+    <span class="eyebrow">Proceso 3 · Planificar la evaluación</span>
+    <h1 class="h1">Obtener consenso sobre el plan</h1>
+    <div class="card">
+      <label class="check-row"><input type="checkbox" data-action="plan-aprobado-toggle" ${state.planAprobado?'checked':''}><span>Marco este plan como aprobado por las partes interesadas</span></label>
+      <label class="field">Aprobado por</label>
+      <input type="text" data-bind="planAprobadoPor" value="${esc(state.planAprobadoPor)}">
+    </div>
+    ${navRow('Continuar a Ejecutar →', state.planAprobado && state.planAprobadoPor.trim().length>0)}
+  `;
+}
+
+/* ================= PROCESO 4 ================= */
+function renderP4_1(){
+  const sel = allSelectedMeasureIds();
+  return `
+    <span class="eyebrow">Proceso 4 · Ejecutar la evaluación</span>
+    <h1 class="h1">Aplicar los módulos de valoración</h1>
+    <p class="lede">Este prototipo no ejecuta herramientas reales: al confirmar, simula que los módulos elegidos ya se aplicaron sobre ${esc(sysName())}.</p>
+    <div class="card">
+      ${sel.map(s=>`<div class="switch-row"><span>${SUBCAR_INFO[s.subcar].measures.find(m=>m.id===s.id).label}</span><span class="${state.modulosEjecutados?'tag-done':'tag-pending'}">${state.modulosEjecutados?'Ejecutado':'Pendiente'}</span></div>`).join('')}
+    </div>
+    <div class="nav-row">
+      <button class="btn btn-ghost" data-action="back">← Atrás</button>
+      <button class="btn btn-primary" data-action="ejecutar-modulos">${state.modulosEjecutados?'✓ Módulos aplicados':'Simular ejecución de los módulos'}</button>
+    </div>
+    ${state.modulosEjecutados? `<div class="nav-row" style="margin-top:12px;"><span></span><button class="btn btn-secondary" data-action="next">Continuar →</button></div>` : ''}
+  `;
+}
+
+function renderP4_2(){
+  if(!state.modulosEjecutados){
+    return `<span class="eyebrow">Proceso 4 · Ejecutar la evaluación</span><h1 class="h1">Realizar las mediciones</h1><div class="maturity-box">Todavía no aplicaste los módulos en la Actividad 4.1. Volvé atrás para simular la ejecución.</div>${navRow('Volver a 4.1 →', true, 'back')}`;
+  }
+  const sel = allSelectedMeasureIds();
+  return `
+    <span class="eyebrow">Proceso 4 · Ejecutar la evaluación</span>
+    <h1 class="h1">Realizar las mediciones</h1>
+    <p class="lede">Como este prototipo no corre herramientas reales, cargá el valor (0-100) que arrojaría cada medida sobre ${esc(sysName())}.</p>
+    <div class="card">
+      ${sel.map(s=>{
+        const label = SUBCAR_INFO[s.subcar].measures.find(m=>m.id===s.id).label;
+        const val = state.medicionesInput[s.id];
+        return `<div class="switch-row"><span>${label}</span><input type="number" min="0" max="100" style="width:90px; margin-top:0;" data-bind-num="medicionesInput.${s.id}" value="${val!=null?val:''}" placeholder="0-100"></div>`;
+      }).join('')}
+    </div>
+    ${navRow('Continuar →', sel.every(s=>state.medicionesInput[s.id]!=null))}
+  `;
+}
+
+function renderP4_3(){
+  const sel = allSelectedMeasureIds();
+  return `
+    <span class="eyebrow">Proceso 4 · Ejecutar la evaluación</span>
+    <h1 class="h1">Aplicar criterios de decisión</h1>
+    <p class="lede">Cada medida se traduce a un nivel de calificación. Podés revisarlo manualmente si no estás de acuerdo con el cálculo automático.</p>
+    <div class="card">
+      ${sel.map(s=>{
+        const label = SUBCAR_INFO[s.subcar].measures.find(m=>m.id===s.id).label;
+        const v = state.medicionesInput[s.id]||0;
+        const auto = nivelCalificacion(v);
+        const manual = state.nivelesManual[s.id];
+        return `<div class="switch-row"><span>${label} (${v}/100)</span>
+          <select data-action="nivel-manual" data-k="${s.id}">
+            <option value="" ${!manual?'selected':''}>Automático: ${auto}</option>
+            <option value="Alto" ${manual==='Alto'?'selected':''}>Alto</option>
+            <option value="Medio" ${manual==='Medio'?'selected':''}>Medio</option>
+            <option value="Bajo" ${manual==='Bajo'?'selected':''}>Bajo</option>
+          </select></div>`;
+      }).join('')}
+    </div>
+    ${navRow('Continuar →')}
+  `;
+}
+
+function renderP4_4(){
+  const keys = activeSubcars();
+  const score = weightedTotal();
+  return `
+    <span class="eyebrow">Proceso 4 · Ejecutar la evaluación</span>
+    <h1 class="h1">Analizar y consolidar los resultados</h1>
+    <div class="card">
+      ${keys.map(k=>`<div class="switch-row"><span>${SUBCAR_INFO[k].label}</span><b>${Math.round(subcarAverage(k))}/100</b></div>`).join('')}
+      <div class="score-box"><span class="n">${Math.round(score)}/100</span><span>${verdictFor(score).label}</span></div>
+    </div>
+    ${navRow('Continuar →')}
+  `;
+}
+
+function renderP4_5(){
+  const items = [ {k:'registro', t:'Registro de mediciones de cada módulo'}, {k:'capturas', t:'Capturas de pantalla de las herramientas utilizadas'}, {k:'bitacora', t:'Bitácora de ejecución con fecha y responsable'} ];
+  const allOk = Object.values(state.evidencias).every(Boolean);
+  return `
+    <span class="eyebrow">Proceso 4 · Ejecutar la evaluación</span>
+    <h1 class="h1">Registrar las evidencias de la evaluación</h1>
+    <div class="card">${items.map(it=>`<label class="check-row"><input type="checkbox" data-action="evidencia-toggle" data-k="${it.k}" ${state.evidencias[it.k]?'checked':''}><span>${it.t}</span></label>`).join('')}</div>
+    ${navRow('Continuar a Concluir →', allOk)}
+  `;
+}
+
+/* ================= PROCESO 5 ================= */
+function renderP5_1(){
+  return `<span class="eyebrow">Proceso 5 · Concluir la evaluación</span><h1 class="h1">Revisar los resultados</h1>
+  <div class="card"><label class="check-row"><input type="checkbox" data-action="resultados-revisados-toggle" ${state.resultadosRevisados?'checked':''}><span>Los resultados fueron revisados conjuntamente con el solicitante</span></label></div>
+  ${navRow('Continuar →', state.resultadosRevisados)}`;
+}
+function renderP5_2(){
+  const vd = state.diferenciasVersion;
+  const devGateOk = state.role!=='dev' || (vd.hay===false || (vd.hay===true && vd.detalle.trim().length>0));
+  const devHtml = state.role==='dev' ? `
+    <div class="io-box actividad" style="margin-top:16px;">
+      <div class="io-label actividad">⚙ Exclusivo del Desarrollador (ISO/IEC 25041, 7.6.3)</div>
+      <p style="font-size:.85rem; margin-top:6px;">El informe debe documentar cualquier diferencia entre la versión del producto evaluado y los insumos de evaluación usados (por ejemplo, si el código cambió después de tomar la especificación).</p>
+      <label class="check-row"><input type="radio" name="dif-version" data-action="difversion-pick" data-v="no" ${vd.hay===false?'checked':''}><span>No hay diferencias</span></label>
+      <label class="check-row"><input type="radio" name="dif-version" data-action="difversion-pick" data-v="si" ${vd.hay===true?'checked':''}><span>Sí hay diferencias</span></label>
+      ${vd.hay===true? `<label class="field">Detalle de la diferencia</label><textarea data-bind="diferenciasVersion.detalle" placeholder="Ej: el código evaluado ya incluye 2 commits posteriores a la especificación usada">${esc(vd.detalle)}</textarea>` : ''}
+    </div>` : '';
+  return `<span class="eyebrow">Proceso 5 · Concluir la evaluación</span><h1 class="h1">Crear el informe de evaluación</h1>
+  <p class="lede">El informe se compila con lo definido en el recorrido para ${esc(sysName())}.</p>
+  ${devHtml}
+  <div class="nav-row"><button class="btn btn-ghost" data-action="back">← Atrás</button><button class="btn btn-primary" data-action="generar-informe" ${devGateOk?'':'disabled'}>${state.informeGenerado?'✓ Informe generado':'Generar informe'}</button></div>
+  ${state.informeGenerado? `<div class="note-box">Informe de Evaluación de Mantenibilidad — ${esc(sysName())} — generado y listo para entrega.${state.role==='dev' && vd.hay ? ' Incluye la diferencia de versión declarada.' : ''}</div><div class="nav-row" style="margin-top:12px;"><span></span><button class="btn btn-secondary" data-action="next">Continuar →</button></div>` : ''}`;
+}
+function renderP5_3(){
+  return `<span class="eyebrow">Proceso 5 · Concluir la evaluación</span><h1 class="h1">Revisar el proceso de evaluación</h1>
+  <div class="card"><textarea data-bind="feedbackProceso" placeholder="Notas sobre qué funcionó y qué no (opcional)">${esc(state.feedbackProceso)}</textarea></div>
+  ${navRow('Continuar →')}`;
+}
+function renderP5_4(){
+  return `<span class="eyebrow">Proceso 5 · Concluir la evaluación</span><h1 class="h1">Proporcionar retroalimentación</h1>
+  <div class="card"><p style="font-size:.88rem;">Las observaciones de esta evaluación se envían al equipo responsable de ${esc(sysName())} para mejorar el proceso y los módulos de valoración.</p></div>
+  <div class="nav-row"><button class="btn btn-ghost" data-action="back">← Atrás</button><button class="btn btn-primary" data-action="enviar-retro">${state.retroalimentacionEnviada?'✓ Enviada':'Enviar retroalimentación'}</button></div>
+  ${state.retroalimentacionEnviada? `<div class="nav-row" style="margin-top:12px;"><span></span><button class="btn btn-secondary" data-action="next">Continuar →</button></div>` : ''}`;
+}
+function renderP5_5(){
+  const opts = [ {k:'archivar', t:'Archivar por el período definido'}, {k:'destruir', t:'Destruir de forma segura'} ];
+  return `<span class="eyebrow">Proceso 5 · Concluir la evaluación</span><h1 class="h1">Gestionar la disposición de los datos</h1>
+  <div class="card">${opts.map(o=>`<label class="check-row"><input type="radio" name="disposicion" data-action="disposicion-pick" data-k="${o.k}" ${state.disposicion===o.k?'checked':''}><span>${o.t}</span></label>`).join('')}</div>
+  ${navRow('Ver el resultado final →')}`;
+}
+
+/* ================= RESULTADOS Y CIERRE ================= */
+function renderResultados(){
+  const keys = activeSubcars();
+  const score = weightedTotal();
+  const v = verdictFor(score);
+  const values = keys.map(k=>subcarAverage(k));
+  const labels = keys.map(k=>SUBCAR_INFO[k].label);
+  const cx=150, cy=140, r=105;
+  const pts = radarPoints(values, cx, cy, r);
+  const axes = axisPoints(Math.max(keys.length,1), cx, cy, r);
+  const polygon = pts.map(p=>p.join(',')).join(' ');
+
+  let out = '';
+  if(state.salidas.total) out += `<div class="card"><h4 style="font-size:.85rem; color:var(--violet); text-transform:uppercase;">Evaluación total</h4><div style="font-size:1.4rem; font-weight:800; margin-top:6px;">${Math.round(score)} / 100</div><div style="color:var(--muted); font-size:.85rem; margin-top:4px;">${v.label}</div></div>`;
+  if(state.salidas.sub) out += `
+    <div class="strength-grid">
+      <div class="card str-card ok"><h4>✓ Fortalezas</h4><ul>${keys.filter(k=>subcarAverage(k)>=70).map(k=>`<li>${SUBCAR_INFO[k].label} alta.</li>`).join('') || '<li>Ninguna subcaracterística superó el umbral alto todavía.</li>'}</ul></div>
+      <div class="card str-card warn"><h4>⚠ Debilidades</h4><ul>${keys.filter(k=>subcarAverage(k)<70).map(k=>`<li>${SUBCAR_INFO[k].label}: ${nivelCalificacion(subcarAverage(k))}.</li>`).join('') || '<li>Ninguna debilidad detectada con los valores cargados.</li>'}</ul></div>
+    </div>`;
+
+  return `
+    <span class="eyebrow">Resultado final — Proceso 5 completado</span>
+    <h1 class="h1">Así concluye la evaluación de ${esc(sysName())}</h1>
+    <div class="card" style="display:flex; gap:24px; flex-wrap:wrap; align-items:center; margin-top:22px;">
+      <div class="verdict"><span class="n">${Math.round(score)}</span><span class="l">${v.label}</span></div>
+      <div style="flex:1; min-width:260px;">
+        <svg viewBox="0 0 300 280" width="100%" height="200">
+          ${axes.map(a=>`<line x1="${cx}" y1="${cy}" x2="${a[0]}" y2="${a[1]}" stroke="#E7E6F3" stroke-width="1.5"/>`).join('')}
+          <polygon points="${polygon}" fill="rgba(109,40,217,0.18)" stroke="#6D28D9" stroke-width="2"/>
+          ${axes.map((a,i)=>{ const lx=cx+(r+26)*Math.cos(-Math.PI/2+i*(2*Math.PI/Math.max(keys.length,1))); const ly=cy+(r+26)*Math.sin(-Math.PI/2+i*(2*Math.PI/Math.max(keys.length,1)));
+            return labels[i] ? `<text x="${lx}" y="${ly}" font-size="12" fill="#6B7080" text-anchor="middle">${labels[i]}</text>` : ''; }).join('')}
+        </svg>
+      </div>
+    </div>
+    ${out}
+    ${navRow('Continuar →')}
+  `;
+}
+
+function renderCierre(){
+  return `
+    <span class="eyebrow">Fin del recorrido</span>
+    <h1 class="h1">Recorriste los 5 procesos completos</h1>
+    <div class="closing-box">
+      <p>Evaluaste la mantenibilidad de <b>${esc(sysName())}</b> a través de las 22 actividades de SMEF, usando el modelo de subcaracterísticas de ISO/IEC 25010 y las medidas de ISO/IEC 25023.</p>
+      <p style="margin-top:12px;">Los Procesos 1 y 2 están respaldados por documentación oficial detallada; los Procesos 3 a 5 se representaron con pasos reales y completos, pendientes todavía de la misma redacción normativa formal.</p>
+      <p style="margin-top:12px;">Sin persistencia: si recargás la página, el recorrido vuelve a empezar.</p>
+    </div>
+    ${navRow('Volver al inicio →', true, 'restart')}
+  `;
+}
+
+/* ---------------- Eventos ---------------- */
+function setPath(obj, path, val){
+  const parts = path.split('.');
+  let o = obj;
+  for(let i=0;i<parts.length-1;i++){
+    if(o[parts[i]]==null || typeof o[parts[i]]!=='object') o[parts[i]] = {};
+    o = o[parts[i]];
+  }
+  o[parts[parts.length-1]] = val;
+}
+
+function bind(){
+  document.querySelectorAll('[data-action]').forEach(el=>{
+    if(el.tagName==='SELECT') return;
+    if(el.tagName==='INPUT' && (el.type==='checkbox'||el.type==='radio')){ el.addEventListener('change', onAction); return; }
+    if(el.tagName==='INPUT' && el.type==='range'){ el.addEventListener('input', onAction); return; }
+    if(el.tagName==='INPUT') return;
+    el.addEventListener('click', onAction);
+  });
+  document.querySelectorAll('select[data-action]').forEach(el=>{ el.addEventListener('change', onAction); });
+  document.querySelectorAll('[data-bind]').forEach(el=>{ el.addEventListener('input', onBind); });
+  document.querySelectorAll('[data-bind-num]').forEach(el=>{ el.addEventListener('input', onBindNum); });
+  document.querySelectorAll('[data-ngt-pts]').forEach(el=>{ el.addEventListener('input', onNgtPts); });
+  document.querySelectorAll('input[type=file][data-action="file-select"]').forEach(el=>{ el.addEventListener('change', onFileSelect); });
+  document.querySelectorAll('input[data-weight]').forEach(el=>{ el.addEventListener('input', onWeight); });
+}
+
+function onBind(e){
+  const path = e.target.getAttribute('data-bind');
+  setPath(state, path, e.target.value);
+  const sel = e.target.selectionStart;
+  render();
+  const again = document.querySelector(`[data-bind="${path}"]`);
+  if(again){ again.focus(); if(again.setSelectionRange) try{again.setSelectionRange(sel,sel);}catch(_){} }
+}
+function onBindNum(e){
+  const path = e.target.getAttribute('data-bind-num');
+  const raw = e.target.value;
+  setPath(state, path, raw===''? null : Math.max(0, Math.min(100, parseInt(raw,10)||0)));
+  render();
+  const again = document.querySelector(`[data-bind-num="${path}"]`);
+  if(again) again.focus();
+}
+function onWeight(e){
+  const k = e.target.getAttribute('data-weight');
+  state.pesos[k] = parseInt(e.target.value,10);
+  render();
+  const again = document.querySelector(`input[data-weight="${k}"]`);
+  if(again) again.focus();
+}
+function onNgtPts(e){
+  const name = e.target.getAttribute('data-ngt-pts');
+  if(!state.objetivo1_1.ngt) state.objetivo1_1.ngt = { participantes:0, puntos:{} };
+  if(!state.objetivo1_1.ngt.puntos) state.objetivo1_1.ngt.puntos = {};
+  const raw = e.target.value;
+  state.objetivo1_1.ngt.puntos[name] = raw===''? 0 : (parseInt(raw,10)||0);
+  render();
+}
+function onFileSelect(e){
+  const key = e.target.getAttribute('data-key');
+  const file = e.target.files && e.target.files[0];
+  if(file) state.archivos[key] = { name: file.name, size: file.size };
+  render();
+}
+
+function onAction(e){
+  const el = e.currentTarget;
+  const action = el.getAttribute('data-action');
+  if(action==='next'){ state.screenIndex = Math.min(state.screenIndex+1, SCREENS.length-1); render(); return; }
+  if(action==='back'){ state.screenIndex = Math.max(state.screenIndex-1, 0); render(); return; }
+  if(action==='restart'){ state = freshState(); render(); return; }
+  if(action==='pick-role'){ state.role = el.getAttribute('data-role'); state.screenIndex = Math.min(state.screenIndex+1, SCREENS.length-1); render(); return; }
+
+  if(action==='contract-perspectiva'){ state.contractReview.perspectiva = el.getAttribute('data-v'); render(); return; }
+  if(action==='file-trigger'){ const key=el.getAttribute('data-key'); const input=document.getElementById('file-'+key); if(input) input.click(); return; }
+  if(action==='file-remove'){ const key=el.getAttribute('data-key'); delete state.archivos[key]; render(); return; }
+  if(action==='etapa-toggle'){ const i=+el.getAttribute('data-i'); state.etapaCriterios[i]=!state.etapaCriterios[i]; render(); return; }
+  if(action==='obj-toggle'){
+    const name = el.getAttribute('data-name');
+    const o = state.objetivo1_1;
+    if(o.seleccionados.includes(name)) o.seleccionados = o.seleccionados.filter(n=>n!==name);
+    else o.seleccionados.push(name);
+    render(); return;
+  }
+  if(action==='ca-toggle'){ state.objetivo1_1.contextoAdquisicion.esFormal = !state.objetivo1_1.contextoAdquisicion.esFormal; render(); return; }
+  if(action==='cierre11-aprobado-toggle'){ state.cierre1_1.aprobado = !state.cierre1_1.aprobado; render(); return; }
+
+  if(action==='entidad-agregar'){
+    const nombreEl = document.getElementById('nueva-entidad-nombre');
+    const tipoEl = document.getElementById('nueva-entidad-tipo');
+    const nombre = (nombreEl && nombreEl.value || '').trim();
+    if(!nombre) return;
+    const tipo = tipoEl ? tipoEl.value : TIPO_ARTEFACTO[0];
+    const entidad = { id: state.entidadSeq++, nombre, tipo };
+    if(state.role==='ei'){
+      const versionEl = document.getElementById('nueva-entidad-version');
+      const fechaEl = document.getElementById('nueva-entidad-fecha');
+      entidad.version = (versionEl && versionEl.value || '').trim();
+      entidad.fecha = (fechaEl && fechaEl.value || '').trim();
+    }
+    state.entidades.push(entidad);
+    render(); return;
+  }
+  if(action==='entidad-quitar'){ const id=+el.getAttribute('data-id'); state.entidades = state.entidades.filter(e=>e.id!==id); render(); return; }
+
+  if(action==='subcomp-mostrar-form'){ const p=+el.getAttribute('data-padre'); state.subcompFormAbierto = state.subcompFormAbierto===p? null : p; render(); return; }
+  if(action==='subcomp-agregar'){
+    const padre = +el.getAttribute('data-padre');
+    const nombreEl = document.getElementById('nuevo-subcomp-nombre');
+    const nombre = (nombreEl && nombreEl.value || '').trim();
+    if(!nombre) return;
+    state.subComponentes.push({ id: state.subComponenteSeq++, padre, nombre });
+    state.subcompFormAbierto = null;
+    render(); return;
+  }
+  if(action==='subcomp-quitar'){ const id=+el.getAttribute('data-id'); state.subComponentes = state.subComponentes.filter(s=>s.id!==id); render(); return; }
+
+  if(action==='subcar-toggle'){ const k=el.getAttribute('data-k'); state.subcaracteristicas[k]=!state.subcaracteristicas[k]; render(); return; }
+  if(action==='rigor-override-toggle'){
+    state.rigorRequerido.modo = state.rigorRequerido.modo==='manual' ? null : 'manual';
+    render(); return;
+  }
+  if(action==='rigor-manual-nivel'){ state.rigorRequerido.manualNivel = el.value || null; render(); return; }
+  if(action==='revision-adicional-toggle'){ const k=el.getAttribute('data-k'); state.revisionAdicional[k]=!state.revisionAdicional[k]; render(); return; }
+  if(action==='terceros-toggle'){ state.aprovechamientoTerceros.aplica = !state.aprovechamientoTerceros.aplica; render(); return; }
+  if(action==='terceros-item'){ const k=el.getAttribute('data-k'); state.aprovechamientoTerceros[k]=!state.aprovechamientoTerceros[k]; render(); return; }
+  if(action==='especificacion-toggle'){ const k=el.getAttribute('data-k'); state.especificacion[k]=!state.especificacion[k]; render(); return; }
+  if(action==='difversion-pick'){ state.diferenciasVersion.hay = el.getAttribute('data-v')==='si'; render(); return; }
+
+  if(action==='modulo-toggle'){
+    const k = el.getAttribute('data-k'), m = el.getAttribute('data-m');
+    const list = state.modulos[k] || (state.modulos[k]=[]);
+    if(list.includes(m)) state.modulos[k] = list.filter(x=>x!==m);
+    else list.push(m);
+    render(); return;
+  }
+  if(action==='toggle-salida'){ const k=el.getAttribute('data-k'); state.salidas[k]=!state.salidas[k]; render(); return; }
+
+  if(action==='plan-act-toggle'){ const k=el.getAttribute('data-k'); state.actividadesPlan[k]=!state.actividadesPlan[k]; render(); return; }
+  if(action==='plan-aprobado-toggle'){ state.planAprobado=!state.planAprobado; render(); return; }
+
+  if(action==='ejecutar-modulos'){ state.modulosEjecutados=true; render(); return; }
+  if(action==='nivel-manual'){ state.nivelesManual[el.getAttribute('data-k')] = el.value || null; return; }
+  if(action==='evidencia-toggle'){ const k=el.getAttribute('data-k'); state.evidencias[k]=!state.evidencias[k]; render(); return; }
+
+  if(action==='resultados-revisados-toggle'){ state.resultadosRevisados=!state.resultadosRevisados; render(); return; }
+  if(action==='generar-informe'){ state.informeGenerado=true; render(); return; }
+  if(action==='enviar-retro'){ state.retroalimentacionEnviada=true; render(); return; }
+  if(action==='disposicion-pick'){ state.disposicion = el.getAttribute('data-k'); render(); return; }
+}
+
+render();
+</script>
+</body>
+</html>
